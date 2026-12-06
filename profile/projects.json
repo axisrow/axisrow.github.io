@@ -1775,6 +1775,15 @@
       "merged_at": "2026-11-28",
       "role": "author",
       "featured": false
+    },
+    {
+      "repo": "chigwell/telegram-mcp",
+      "pr_number": 411,
+      "title": "perf(test): run the suite twice as fast with no loss of quality",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
     }
   ],
   "tech_stack": [
