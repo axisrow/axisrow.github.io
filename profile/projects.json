@@ -1784,6 +1784,285 @@
       "merged_at": "2026-12-06",
       "role": "author",
       "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 943,
+      "title": "fix: resolve a retried array after a lost worker reply by its operation identity",
+      "merged": true,
+      "merged_at": "2026-12-07",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 937,
+      "title": "Install the native UI with its model worker",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 936,
+      "title": "Preserve typed viewport diagnostics and document native isolation",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 935,
+      "title": "Share definition binding and workspace admission",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 934,
+      "title": "Share the pinned draft batch lifecycle across CLI transports",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 933,
+      "title": "Remove native CLI discovery and enforce the worker boundary",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 932,
+      "title": "Use typed document operations in native drawing and sheet windows",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 931,
+      "title": "Browse, preview and edit native bolt groups through typed operations",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 930,
+      "title": "Publish native profile definitions through the shared typed API",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 929,
+      "title": "Preview and approve numbering through typed model operations",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 928,
+      "title": "Browse and edit native references through typed model operations",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 927,
+      "title": "Resolve native saved views through shared model queries",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 926,
+      "title": "Route native cuts, fittings and holes through typed model operations",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 925,
+      "title": "Create native fillet welds through the shared model worker",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 924,
+      "title": "Submit linear and polar arrays through bounded typed operations",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 923,
+      "title": "Use typed native grid creation and editing",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 922,
+      "title": "Submit native level changes as typed operations",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 921,
+      "title": "Share verified plate contour edits between CLI and UI",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 920,
+      "title": "Move native part edits and history to typed model operations",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 919,
+      "title": "Use typed assembly edits and selection deletion in the native window",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 918,
+      "title": "Evaluate native colour sets and view filters through typed model reads",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 917,
+      "title": "Submit native part property edits through the shared model worker",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 916,
+      "title": "Run native IFC file export through the shared model worker",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 915,
+      "title": "Run native annotation placement and overlays through the model worker",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 914,
+      "title": "Place native plates and straight members through typed model requests",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 913,
+      "title": "Read native selection properties through cancellable model requests",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 912,
+      "title": "Share project creation and environment seeding with the native model library",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 911,
+      "title": "Run native model refresh and workspace publication through the worker",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 910,
+      "title": "refactor: share viewport guides and command preparation",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 909,
+      "title": "refactor: isolate verified view reads behind a typed model worker",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 908,
+      "title": "docs: restore model worker isolation for both clients",
+      "merged": true,
+      "merged_at": "2026-12-06",
+      "role": "author",
+      "featured": false
     }
   ],
   "tech_stack": [
