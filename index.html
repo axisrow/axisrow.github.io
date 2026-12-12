@@ -50,6 +50,22 @@
       document.documentElement.dataset.theme = dark ? "dark" : "light";
       document.documentElement.dataset.themeChoice = choice;
 
+      // Choose once, independently of the colour scheme. An explicit preview
+      // link overrides the saved choice just for that visit.
+      var newSkins = ["chrome", "vector", "raster"];
+      var validSkins = newSkins.concat("original");
+      var params = window.location && new URLSearchParams(window.location.search);
+      var linked = params && (params.get("skin") || params.get("v"));
+      var skin = null;
+      try { skin = localStorage.getItem("skin-choice"); } catch (error) {}
+      if (validSkins.indexOf(linked) !== -1) {
+        skin = linked;
+      } else if (validSkins.indexOf(skin) === -1) {
+        skin = newSkins[Math.floor(Math.random() * newSkins.length)];
+        try { localStorage.setItem("skin-choice", skin); } catch (error) {}
+      }
+      document.documentElement.dataset.skin = skin;
+
       // Resolve the visitor's language before first paint, same rationale as
       // the theme block above: index.html ships English text inline (the
       // default, and what tests/site-smoke.test.mjs pins), so any resolved
@@ -96,13 +112,14 @@
       }
     }());
   </script>
-  <link rel="stylesheet" href="styles.css?v=spacing-20261212" />
+  <link rel="stylesheet" href="styles.css?v=pickers-20261212" />
+  <link rel="stylesheet" href="skins.css?v=pickers-20261212" media="screen" />
 </head>
 <body>
   <div id="scroll-progress" class="scroll-progress" aria-hidden="true"></div>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="#hero" data-i18n-attr="aria-label:topbar.brand" aria-label="axisrow — back to top">AX</a>
+      <a class="brand" href="#hero" data-i18n-attr="aria-label:topbar.brand" aria-label="axisrow — back to top">AX<span class="skin-only ax" aria-hidden="true"><svg width="54" height="29" viewBox="0 0 60 32" fill="currentColor"><path d="M0 31 17 1h7l17 30H30l-9.5-18-5 10H21l4.5 8ZM27 1h11l4 7 5-7h11L47 16l11 15H47L36 16Z"/></svg></span></a>
       <button id="menu-toggle" class="icon-button menu-toggle" type="button" data-i18n-attr="aria-label:topbar.menuOpen" aria-label="Open section navigation" aria-controls="section-navigation" aria-expanded="false">
         <span aria-hidden="true">☰</span>
       </button>
@@ -115,6 +132,19 @@
         <a href="#contact" data-nav="contact" data-i18n="nav.contact">Contact</a>
       </nav>
       <div class="topbar-actions">
+        <label class="skin-select-label icon-button" for="skin-select" data-i18n-attr="title:topbar.skin" title="Site skin" hidden>
+          <span class="visually-hidden" data-i18n="topbar.skin">Site skin</span>
+          <svg class="skin-select-icon" aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2 1.5 7.5 12 13l10.5-5.5L12 2Z" fill="currentColor" fill-opacity=".13"/>
+            <path d="M2 12l10 5.3L22 12M2 16.6 12 22l10-5.4"/>
+          </svg>
+          <select id="skin-select" class="skin-select">
+            <option value="chrome">Liquid Chrome</option>
+            <option value="vector">Vector Field</option>
+            <option value="raster">Raster Art</option>
+            <option value="original" data-i18n="topbar.skinOriginal">Original</option>
+          </select>
+        </label>
         <label class="theme-select-label icon-button" for="theme-select" data-i18n-attr="title:topbar.theme" title="Colour theme">
           <span class="visually-hidden" data-i18n="topbar.theme">Colour theme</span>
           <span class="theme-select-icon" aria-hidden="true">◐</span>
@@ -154,12 +184,12 @@
       </div>
       <div class="hero-copy">
         <p class="availability"><span></span> <span data-i18n="hero.availability">Available for selected projects</span></p>
-        <h1 id="hero-title">AXISROW</h1>
+        <h1 id="hero-title">AXISROW<span class="skin-only vector-word" aria-hidden="true"><svg viewBox="0 0 510 66" fill="currentColor" fill-rule="evenodd" width="510" height="66"><path d="M0 65 31 1h18l31 64H64l-6-13H31l6-12h15L40 14 16 65Z"/><path d="M75 1h19l20 22 19-22h19l-29 31 30 33h-19l-20-23-21 23H74l30-33Z"/><path d="M158 1h15v64h-15z"/><path d="M200 1h37l12 12v7h-15v-3l-4-4h-24l-4 4v6l3 3h33l12 12v15l-12 12h-40l-12-12v-7h15v3l4 4h26l4-4v-7l-3-3h-33l-12-12V14Z"/><path d="M262 1h54l12 12v19l-11 11h-5l20 22h-19l-18-21h-18v21h-15zm15 12v19h31l5-5v-9l-5-5Z"/><path d="M353 1h42l13 13v38l-13 13h-42l-13-13V14zm7 12-5 6v28l5 6h28l5-6V19l-5-6Z"/><path d="M414 1h16l10 44 14-44h15l14 44 11-44h16l-18 64h-17l-14-42-14 42h-17Z"/></svg></span></h1>
         <div class="hero-copy-plane">
           <p class="hero-lead" data-i18n="hero.lead">I build Python tools that search Telegram archives, automate ad reports and connect AI agents to your APIs.</p>
           <div class="hero-actions">
-            <a class="button button-primary" href="#case-studies" data-i18n="hero.viewWork">View case studies</a>
-            <a class="button button-secondary" href="#contact" data-i18n="hero.startConversation">Get in touch</a>
+            <a class="button button-primary" href="#case-studies"><span data-i18n="hero.viewWork">View case studies</span><span class="skin-only arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" fill="none"><path d="M2 14 13 3M3 3h10v10"/></svg></span></a>
+            <a class="button button-secondary" href="#contact"><span data-i18n="hero.startConversation">Get in touch</span><span class="skin-only arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" fill="none"><path d="M2 14 13 3M3 3h10v10"/></svg></span></a>
           </div>
           <dl class="hero-stats" data-i18n-attr="aria-label:hero.statsLabel" aria-label="Open-source statistics">
             <div>
@@ -178,6 +208,7 @@
         </div>
       </div>
       <div class="hero-foot" aria-hidden="true">
+        <span class="skin-only scene-name"></span>
         <span data-i18n="hero.footEffect">Canvas 2D / Metaballs</span>
         <span data-i18n="hero.footScroll">Scroll to explore ↓</span>
       </div>
@@ -1558,8 +1589,9 @@
       <form method="dialog"><button class="icon-button" data-i18n-attr="aria-label:projects.case.close" aria-label="Close diagram" autofocus>✕</button></form>
     </div>
   </dialog>
-  <script src="effect-skins.js?v=fx-feedback-1"></script>
-  <script src="i18n.js?v=portfolio-20261212"></script>
-  <script src="main.js?v=portfolio-20261212"></script>
+  <script src="effect-skins.js?v=skins-20261212"></script>
+  <script src="i18n.js?v=skins-20261212"></script>
+  <script src="site-skins.js?v=skins-20261212"></script>
+  <script src="main.js?v=pickers-20261212"></script>
 </body>
 </html>

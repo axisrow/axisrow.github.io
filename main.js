@@ -2,6 +2,8 @@
   "use strict";
 
   var root = document.documentElement;
+  var skinSelect = document.getElementById("skin-select");
+  var siteSkins = skinSelect && window.PortfolioSkins;
   var themeSelect = document.getElementById("theme-select");
   var systemThemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
   var menuToggle = document.getElementById("menu-toggle");
@@ -63,10 +65,10 @@
 
   function applyTheme(choice, persist) {
     var next = choice === "dark" || choice === "light" ? choice : "system";
+    if (themeSelect) themeSelect.value = next;
     var update = function () {
       root.dataset.themeChoice = next;
       root.dataset.theme = resolveTheme(next);
-      if (themeSelect) themeSelect.value = next;
     };
     if (typeof document !== "undefined" && document.startViewTransition && !reduceMotionQuery.matches) {
       document.startViewTransition(update);
@@ -103,6 +105,182 @@
     sectionNavigation.classList.toggle("is-open", open);
   }
 
+  // The existing selects own the values, translations and change handlers.
+  // Replace only the visible controls once their JS is available.
+  function initHeaderPickers(closeEffects) {
+    var bar = document.querySelector(".topbar-inner");
+    if (!bar) return;
+    var active = null;
+    var pickers = [];
+    var languages = { en: "English", ru: "Русский", zh: "中文", hi: "हिन्दी" };
+    var themeIcons = {
+      system: '<rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M12 17v3.5M8 20.5h8"/>',
+      light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+      dark: '<path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/>'
+    };
+
+    function symbol(paths) {
+      return '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' + paths + '</svg>';
+    }
+
+    function sync() {
+      pickers.forEach(function (picker) {
+        var select = picker.select;
+        var label = select.parentElement.title;
+        picker.title.textContent = label;
+        picker.trigger.setAttribute("aria-label", label);
+        picker.trigger.title = label;
+        picker.items.forEach(function (item, index) {
+          var option = select.options[index];
+          var text = picker.kind === "lang" ? languages[option.value] || option.textContent : option.textContent;
+          item.querySelector(".picker-text").textContent = text;
+          item.setAttribute("aria-checked", String(option.selected));
+          if (option.selected) picker.trigger.setAttribute("aria-description", text);
+        });
+        if (picker.kind === "theme") picker.trigger.innerHTML = symbol(themeIcons[select.value]);
+      });
+    }
+
+    function position() {
+      if (!active) return;
+      var anchor = active.trigger.getBoundingClientRect();
+      var bounds = bar.getBoundingClientRect();
+      var menu = active.menu;
+      var width = menu.offsetWidth;
+      var left = anchor.left + (anchor.width - width) / 2;
+      var maxLeft = document.documentElement.clientWidth - width - 12;
+      menu.style.left = Math.round(Math.max(12, Math.min(left, maxLeft)) - bounds.left - bar.clientLeft) + "px";
+      // On a short landscape screen scroll only the menu, never the page.
+      var item = document.activeElement;
+      if (menu.contains(item) && menu.scrollHeight > menu.clientHeight) {
+        menu.scrollTop = item.offsetTop - (menu.clientHeight - item.offsetHeight) / 2;
+      }
+    }
+
+    function close(restoreFocus) {
+      if (!active) return;
+      var picker = active;
+      active = null;
+      picker.menu.hidden = true;
+      picker.trigger.setAttribute("aria-expanded", "false");
+      picker.trigger.title = picker.title.textContent;
+      if (restoreFocus) picker.trigger.focus({ preventScroll: true });
+    }
+
+    function open(picker, index) {
+      close(false);
+      closeMenu();
+      closeEffects();
+      active = picker;
+      picker.trigger.removeAttribute("title");
+      picker.trigger.setAttribute("aria-expanded", "true");
+      picker.menu.hidden = false;
+      picker.items[index].focus({ preventScroll: true });
+      position();
+    }
+
+    bar.querySelectorAll(".topbar-actions select").forEach(function (select) {
+      var label = select.parentElement;
+      if (label.hidden || (select.id === "lang-select" && !window.PortfolioI18n)) return;
+      var kind = select.id.split("-")[0];
+      var trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.id = select.id + "-button";
+      trigger.className = "icon-button picker-trigger";
+      trigger.setAttribute("aria-haspopup", "menu");
+      trigger.setAttribute("aria-expanded", "false");
+      var menu = document.createElement("div");
+      menu.id = select.id + "-menu";
+      menu.className = "picker-menu picker-" + kind;
+      menu.hidden = true;
+      menu.setAttribute("role", "menu");
+      menu.setAttribute("aria-labelledby", trigger.id);
+      trigger.setAttribute("aria-controls", menu.id);
+      var title = document.createElement("div");
+      title.className = "picker-title";
+      title.setAttribute("aria-hidden", "true");
+      menu.append(title);
+
+      var items = Array.from(select.options, function (option) {
+        var item = document.createElement("button");
+        item.type = "button";
+        item.className = "picker-item";
+        item.tabIndex = -1;
+        item.setAttribute("role", "menuitemradio");
+        item.dataset.value = option.value;
+        item.innerHTML = '<span class="picker-art" aria-hidden="true"></span>' +
+          '<span class="picker-text"></span>' + symbol('<path d="m5 12 4.5 4.5L19 7"/>');
+        if (kind === "theme") item.firstChild.innerHTML = symbol(themeIcons[option.value]);
+        if (kind === "lang") {
+          item.firstChild.textContent = option.textContent;
+          item.querySelector(".picker-text").lang = option.value;
+        }
+        item.addEventListener("click", function () {
+          close(true);
+          if (select.value === option.value) return;
+          select.value = option.value;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        menu.append(item);
+        return item;
+      });
+      var picker = { select: select, kind: kind, trigger: trigger, title: title, menu: menu, items: items };
+      trigger.addEventListener("click", function () {
+        if (active === picker) close(true);
+        else open(picker, select.selectedIndex);
+      });
+      trigger.addEventListener("keydown", function (event) {
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        open(picker, event.key === "ArrowDown" ? 0 : items.length - 1);
+      });
+      menu.addEventListener("keydown", function (event) {
+        var index = items.indexOf(event.target);
+        if (event.key === "Tab") { close(true); return; }
+        if (event.key === "ArrowDown") index = (index + 1) % items.length;
+        else if (event.key === "ArrowUp") index = (index + items.length - 1) % items.length;
+        else if (event.key === "Home") index = 0;
+        else if (event.key === "End") index = items.length - 1;
+        else if (event.key.length === 1 && event.key.trim() && !event.altKey && !event.ctrlKey && !event.metaKey) {
+          var letter = event.key.toLocaleLowerCase();
+          for (var i = 1; i <= items.length; i++) {
+            var next = (index + i) % items.length;
+            if (items[next].textContent.toLocaleLowerCase().startsWith(letter)) {
+              index = next;
+              break;
+            }
+          }
+        } else return;
+        event.preventDefault();
+        items[index].focus();
+      });
+      select.addEventListener("change", function () {
+        // A preview shortcut may change the selection while a menu is open.
+        close(true);
+        sync();
+      });
+      if (kind !== "theme") trigger.append(label.querySelector("." + kind + "-select-icon"));
+      label.hidden = true;
+      label.after(trigger, menu);
+      pickers.push(picker);
+    });
+    sync();
+
+    function dismissOutside(event) {
+      if (active && !active.trigger.contains(event.target) && !active.menu.contains(event.target)) close(false);
+    }
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("click", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
+    document.addEventListener("keydown", function (event) {
+      if (active && event.key === "Escape") {
+        event.preventDefault();
+        close(true);
+      }
+    });
+    window.addEventListener("resize", position);
+  }
+
   function destroyEffects() {
     scenes.forEach(function (scene) {
       effectMountObserver.unobserve(scene.element);
@@ -122,8 +300,11 @@
     var dark = root.dataset.theme === "dark";
     var mobile = mobileQuery.matches;
     var reduced = reduceMotionQuery.matches;
-    var skins = window.PortfolioEffectSkins.create(dark ? "dark" : "light", mobile);
     var speedMul = typeof window.__FX_SPEED_MULTIPLIER__ === "function" ? window.__FX_SPEED_MULTIPLIER__() : 1;
+    if (siteSkins && root.dataset.skin !== "original") {
+      return siteSkins.definitions(dark, mobile, reduced, speedMul);
+    }
+    var skins = window.PortfolioEffectSkins.create(dark ? "dark" : "light", mobile);
     if (speedMul !== 1) {
       // effect-skins.js deep-freezes every config it returns; mutate a plain
       // clone instead of writing into the frozen `motion` object (which
@@ -310,7 +491,7 @@
 
     var definition = scene.definition;
     var element = scene.element;
-    var factory = window.Demoscene[definition.name];
+    var factory = definition.factory || window.Demoscene[definition.name];
     activatedEffectSelectors.add(definition.selector);
     effectMountObserver.unobserve(element);
     // API v3 takes a descriptor `{ skin, surface, device, config }`. The skin
@@ -324,8 +505,9 @@
       device: "auto",
       config: definition.options
     };
-    descriptor.config = applyTunedV3Overrides(definition.name, definition.options);
+    if (!definition.factory) descriptor.config = applyTunedV3Overrides(definition.name, definition.options);
     var controller = factory(element, descriptor);
+    if (siteSkins && controller.getStats) element.dataset.backend = controller.getStats().backend;
     var cpuOnlyMandelbrot = definition.name === "mandelbrot"
       && definition.options.render.backend !== "canvas2d"
       && typeof controller.getStats === "function"
@@ -351,7 +533,7 @@
     // A full-resolution CPU fallback is kept as the correctness path, but
     // the portfolio presents one static frame so an old/no-WebGL browser
     // cannot turn that fallback into a scroll-blocking animation.
-    scene.staticOnly = Boolean(definition.staticOnly || cpuOnlyMandelbrot);
+    scene.staticOnly = Boolean(definition.staticOnly || cpuOnlyMandelbrot || controller.staticOnly);
 
     if (scene.staticOnly) {
       if (typeof controller.renderOnce === "function") {
@@ -370,12 +552,9 @@
         scenes.splice(scenes.indexOf(scene), 1);
       }
     } else {
-      if (fxPaused) {
-        // A scene lazily mounted under the user pause: the library controller
-        // may start its own loop on creation, so stop it explicitly and paint
-        // a single frame so the paused canvas isn't blank. The playback
-        // observer is kept so a later resume still works through the usual
-        // budget.
+      if (fxPaused || definition.factory) {
+        // Custom controllers wait for the playback budget. Give those and
+        // scenes mounted while paused a visible frame before observation.
         controller.stop();
         if (typeof controller.renderOnce === "function") {
           try {
@@ -438,7 +617,7 @@
 
     effectDefinitions().forEach(function (definition) {
       var element = document.querySelector(definition.selector);
-      var factory = window.Demoscene[definition.name];
+      var factory = definition.factory || window.Demoscene[definition.name];
       if (!element || typeof factory !== "function") return;
       var scene = {
         controller: null,
@@ -481,6 +660,44 @@
         root.classList.remove("effects-changing");
       });
     }, 180);
+  }
+
+  if (siteSkins) {
+    function applySkin() {
+      siteSkins.layout(skinSelect.value, skinSelect.selectedOptions[0].textContent);
+    }
+    skinSelect.value = root.dataset.skin || "original";
+    applySkin();
+    skinSelect.parentElement.hidden = false;
+    skinSelect.addEventListener("change", function () {
+      if (skinSelect.value === root.dataset.skin) return;
+      var restore = siteSkins.rememberPlace();
+      window.clearTimeout(remountTimer);
+      closeMenu();
+      root.classList.remove("effects-changing");
+      root.classList.add("skin-changing");
+      destroyEffects();
+      activatedEffectSelectors.clear();
+      applySkin();
+      try { localStorage.setItem("skin-choice", skinSelect.value); } catch (error) {}
+      // Direct links stay shareable, ordinary visits keep their clean URL.
+      var url = new URL(window.location.href);
+      var param = url.searchParams.has("skin") ? "skin" : "v";
+      var linked = url.searchParams.get(param);
+      if (linked && Array.from(skinSelect.options).some(function (o) { return o.value === linked; })
+          && url.protocol !== "file:") {
+        url.searchParams.set(param, skinSelect.value);
+        try { window.history.replaceState(window.history.state, "", url); } catch (error) {}
+      }
+      if (libraryReady) {
+        try { mountEffects(); } catch (error) { useStaticFallback(error); }
+      }
+      restore();
+      window.requestAnimationFrame(function () {
+        restore();
+        root.classList.remove("skin-changing");
+      });
+    });
   }
 
   if (themeSelect) {
@@ -892,7 +1109,12 @@
           }
           renderChart(starsSvg.getBoundingClientRect().width);
           var starsResizeObserver = new ResizeObserver(function (entries) {
-            entries.forEach(function (entry) { renderChart(entry.contentRect.width); });
+            // Updating the viewBox can change the SVG's height. Keep the write
+            // outside the resize notification phase when changing skins.
+            var width = entries[entries.length - 1].contentRect.width;
+            if (Math.round(width) !== renderW) {
+              window.requestAnimationFrame(function () { renderChart(width); });
+            }
           });
           starsResizeObserver.observe(starsSvg);
         } catch (e) {
@@ -1150,6 +1372,9 @@
     }
     if (fxClose && fxPanel) fxClose.addEventListener('click', function () {
       setFxPanelOpen(false);
+    });
+    initHeaderPickers(function () {
+      if (fxPanel && fxPanel.classList.contains("is-open")) setFxPanelOpen(false);
     });
     if (fxSpeed && fxSpeedVal) {
       var updateSpeed = function (remount) {

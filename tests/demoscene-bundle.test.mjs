@@ -276,3 +276,79 @@ test('the v2 metaballs fieldStrength key is rejected by the vendored resolver', 
     'vendored bundle must reject the v2 fieldStrength key'
   );
 });
+
+test('site skins reuse seven surfaces and keep working without WebGL', async () => {
+  const { sandbox } = await loadVendoredBundle();
+  const slots = new Map();
+  const frames = [];
+  const root = { dataset: {}, classList: { add() {} } };
+  const makeSurface = (id) => ({
+    ...makeCanvas(), id, dataset: {},
+    getContext(type) { return type === '2d' ? makeContext2D() : null; },
+    cloneNode() { return makeSurface(id); },
+    removeAttribute() {},
+    remove() { this.parentElement.surface = null; }
+  });
+  function holder() {
+    return {
+      style: { setProperty(key, value) { this[key] = value; }, removeProperty(key) { delete this[key]; } },
+      classList: { add() {}, remove() {} },
+      setAttribute() {},
+      prepend(el) {
+        if (el.parentElement) el.remove();
+        this.surface = el;
+        el.parentElement = this;
+      }
+    };
+  }
+  sandbox.document.documentElement = root;
+  sandbox.document.querySelector = (selector) => {
+    if (selector.endsWith('canvas[data-effect]')) {
+      const parent = holder();
+      parent.prepend(makeSurface(selector.split(' ')[0].slice(1)));
+      slots.set(selector, parent);
+      return parent.surface;
+    }
+    if (selector === '.scene-name') return {};
+    return { append(frame) { frames.push(frame); } };
+  };
+  sandbox.document.createElement = tag => tag === 'canvas' ? makeCanvas() : holder();
+  sandbox.getComputedStyle = () => ({ getPropertyValue() { return '#101113'; } });
+  sandbox.addEventListener = sandbox.removeEventListener = () => {};
+  for (const file of ['effect-skins.js', 'site-skins.js']) {
+    vm.runInContext(await source(file), sandbox, { filename: file });
+  }
+
+  for (const skin of ['vector', 'chrome', 'raster']) {
+    sandbox.PortfolioSkins.layout(skin, skin);
+    assert.equal(frames.length, 7);
+    assert.equal([...slots.values()].filter(host => host.surface).length, 0);
+    for (const dark of [true, false]) {
+      const scenes = sandbox.PortfolioSkins.definitions(dark, false, true, 1.5);
+      assert.equal(scenes.length, 7);
+      for (const [i, def] of scenes.entries()) {
+        const { surface } = frames[i];
+        assert.equal(def.selector, '#' + surface.id);
+        assert.equal(def.staticOnly, true);
+        assert.equal(def.options.speed, 1.5);
+        assert.equal(def.options.design, scenes[0].options.design);
+        assert.ok(Object.isFrozen(def.options.design.common.palette));
+        const ctl = def.factory(surface, { config: def.options });
+        const requiresGL = skin === 'vector' || (skin === 'chrome' && surface.id !== 'stars');
+        if (requiresGL) {
+          assert.equal(surface.dataset.backend, 'still');
+          const path = 'assets/skins/' + skin + '-' + surface.id + '-' + (dark ? 'dark' : 'light') + '.webp';
+          assert.equal(frames[i].style['--still'], 'url("' + path + '")');
+          assert.ok((await readFile(new URL('../' + path, import.meta.url))).length > 1000);
+        } else {
+          assert.equal(ctl.getStats().backend, 'canvas2d');
+        }
+        ctl.renderOnce(0);
+        ctl.destroy();
+      }
+    }
+  }
+  sandbox.PortfolioSkins.layout('original', 'Original');
+  assert.equal(frames.filter(frame => frame.surface).length, 0);
+  assert.equal([...slots.values()].filter(host => host.surface).length, 7);
+});

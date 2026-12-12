@@ -28,6 +28,8 @@ from profile.sync.apply_site_fragments import apply_site_fragments
 PUBLIC_FILES = (
     "index.html",
     "styles.css",
+    "skins.css",
+    "site-skins.js",
     "main.js",
     "i18n.js",
     "effect-skins.js",
@@ -49,6 +51,19 @@ CASE_ASSET_FILES = (
     "assets/cases/yandex-direct-mcp-diagram.svg",
 )
 
+# Static versions of the WebGL scenes and the three covers. Keep this list
+# independent of the working tree so unpublished experiments stay private.
+SKIN_ASSET_FILES = tuple(
+    f"assets/skins/{skin}-{scene}-{theme}.webp"
+    for skin, scenes in (
+        ("vector", ("hero", "stars", "projects", "opensource", "experience", "about", "contact")),
+        ("chrome", ("hero", "projects", "opensource", "experience", "about", "contact")),
+        ("raster", ("hero",)),
+    )
+    for scene in scenes
+    for theme in ("light", "dark")
+)
+
 # The single generated file that is not a public site source. Together with the
 # public sources and the explicitly vendored Demoscene runtime this is the
 # complete fixed set of files the artifact may hold.
@@ -59,8 +74,9 @@ ALLOWED_ARTIFACT_FILES = (
     "stars-history.json",
     *VENDORED_DEMOSCENE_FILES,
     *CASE_ASSET_FILES,
+    *SKIN_ASSET_FILES,
 )
-ALLOWED_ARTIFACT_DIRS = ("assets", "assets/demoscene", "assets/cases")
+ALLOWED_ARTIFACT_DIRS = ("assets", "assets/demoscene", "assets/cases", "assets/skins")
 
 
 def _resolve_canonical(site_root: Path) -> Path:
@@ -113,6 +129,12 @@ def _write_artifact_files(
         source = site_root / relative
         if not source.is_file():
             raise FileNotFoundError(f"missing case-study asset: {relative}")
+        _atomic_copy(source, canonical / relative)
+
+    for relative in SKIN_ASSET_FILES:
+        source = site_root / relative
+        if not source.is_file():
+            raise FileNotFoundError(f"missing skin frame: {relative}")
         _atomic_copy(source, canonical / relative)
 
     index_html = apply_site_fragments(

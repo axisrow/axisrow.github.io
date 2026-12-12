@@ -620,6 +620,56 @@ test('i18n switcher is wired into the topbar next to the theme toggle and GitHub
   assert.ok(html.indexOf('i18n.js?v=') < html.indexOf('main.js?v='));
 });
 
+test('the skin picker exposes three designs and Original independently of colour theme', async () => {
+  const html = await source('index.html');
+  const block = html.match(/<label class="skin-select-label[^>]+>[\s\S]*?<\/label>/)[0];
+  assert.match(block, /for="skin-select"/);
+  assert.match(block, /id="skin-select" class="skin-select"/);
+  assert.match(block, /data-i18n="topbar.skin"/);
+  assert.deepEqual(Array.from(block.matchAll(/<option value="([^"]+)"/g), m => m[1]),
+    ['chrome', 'vector', 'raster', 'original']);
+  assert.ok(html.indexOf('site-skins.js?v=') > html.indexOf('i18n.js?v='));
+  assert.ok(html.indexOf('site-skins.js?v=') < html.indexOf('main.js?v='));
+  assert.match(html, /href="skins\.css\?v=[^"]+" media="screen"/);
+});
+
+test('a first visit picks a new skin once, respecting saved themes and direct links', async () => {
+  const html = await source('index.html');
+  const bootstrap = /<script>([\s\S]*?)<\/script>/.exec(html)[1];
+  const values = new Map([['theme-choice', 'light']]);
+  const storage = {
+    getItem: key => values.get(key),
+    setItem: (key, value) => values.set(key, value)
+  };
+  function visit(random, search = '', localStorage = storage) {
+    const root = { dataset: {}, classList: createClassList() };
+    vm.runInNewContext(bootstrap, {
+      document: { documentElement: root, querySelector() { return null; } },
+      navigator: { languages: ['en'] },
+      window: { location: { search }, matchMedia: () => ({ matches: false }) },
+      Math: { floor: Math.floor, random }, URLSearchParams, localStorage
+    });
+    return root.dataset;
+  }
+  const noDraw = () => assert.fail('must not draw again');
+  for (const [value, name] of [[0, 'chrome'], [0.5, 'vector'], [0.999, 'raster']]) {
+    values.delete('skin-choice');
+    assert.equal(visit(() => value).skin, name);
+    assert.equal(values.get('skin-choice'), name);
+    assert.equal(visit(noDraw).skin, name);
+    assert.equal(visit(noDraw, '?skin=original').skin, 'original');
+    assert.equal(visit(noDraw, '?v=vector').skin, 'vector');
+    assert.equal(visit(noDraw, '?skin=unknown').skin, name);
+    assert.equal(visit(noDraw).themeChoice, 'light');
+  }
+  values.set('skin-choice', 'original');
+  assert.equal(visit(noDraw).skin, 'original');
+  values.set('skin-choice', 'unknown');
+  assert.equal(visit(() => 0).skin, 'chrome');
+  const denied = () => { throw Error('storage blocked'); };
+  assert.equal(visit(() => 0.5, '', { getItem: denied, setItem: denied }).skin, 'vector');
+});
+
 test('language is resolved before first paint like the theme bootstrap, with a FOUC guard', async () => {
   const html = await source('index.html');
   const css = await source('styles.css');
@@ -1697,7 +1747,25 @@ test('both themes and reduced-motion rendering are present', async () => {
   assert.match(css, /min-width: 801px\) and \(max-width: 1180px/);
 });
 
-test('the collapsed theme select keeps its option labels readable', async () => {
+test('header pickers use the translated selects as their data source and share one selection model', async () => {
+  const script = await source('main.js');
+  const css = await source('styles.css');
+  const header = script.slice(script.indexOf('function initHeaderPickers'), script.indexOf('function destroyEffects'));
+  assert.match(header, /querySelectorAll\("\.topbar-actions select"\)/);
+  assert.match(header, /Array\.from\(select\.options/);
+  assert.match(header, /"aria-haspopup", "menu"/);
+  assert.match(header, /"role", "menuitemradio"/);
+  assert.match(header, /"aria-checked", String\(option\.selected\)/);
+  assert.match(header, /select\.dispatchEvent\(new Event\("change"/);
+  assert.match(header, /"Escape"[\s\S]*?close\(true\)/);
+  assert.match(css, /\.topbar-actions label\[hidden\]\s*\{\s*display: none/);
+  for (const skin of ['chrome', 'vector', 'raster']) {
+    const file = css.match(new RegExp('url\\("(assets/skins/' + skin + '-hero-(?:light|dark)\\.webp)"\\)'))[1];
+    assert.ok((await readFile(new URL(file, root))).length > 0);
+  }
+});
+
+test('the fallback theme select keeps its option labels readable', async () => {
   const css = await source('styles.css');
   // .theme-select is visually collapsed onto the icon (color: transparent so
   // the underlying icon glyph is what's seen), but that color is inherited by

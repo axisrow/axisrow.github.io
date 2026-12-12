@@ -54,6 +54,45 @@
     }
   });
 
+  // Site skins share one immutable colour set across their seven surfaces.
+  // The monochrome plasma is a scalar mask for the indexed AX bitmap.
+  var chrome = ["#505b6e", "#ffac5e", "#eeefff", "#d6e1ff"];
+  var purple = "#281357";
+  var raster = [purple, "#6634d6", "#7f76ff", "#69cff9", "#f6eecf", "#ff7467", "#c83a87", purple];
+  var outline = "#2b165f";
+  var bitmap = [
+    outline, "#4925b0", "#7141e8", "#9489ff", "#5acafa", "#9ef1ff",
+    "#fff2c6", "#ff9a87", "#ff5e64", "#ee447d", "#8233bc", outline
+  ];
+  var siteColors = deepFreeze({
+    chrome: {
+      light: { palette: chrome, rim: "#1b1e25" },
+      dark: { palette: chrome, rim: "#ebf2ff" }
+    },
+    vector: {
+      light: { palette: ["#3d8fba", "#005e82", "#00143d", "#e04503"] },
+      dark: { palette: ["#0c5c96", "#2bebef", "#f0feff", "#ff9440"] }
+    },
+    raster: {
+      light: { palette: raster, bitmap: bitmap, edge: "#311858", side: "#2b1758" },
+      dark: { palette: raster, bitmap: bitmap, edge: "#c2b3ff", side: "#9780ec" }
+    }
+  });
+  var mask = deepFreeze({ palette: ["#000000", "#ffffff"], contrast: 1 });
+
+  function forDesign(name, theme, paper) {
+    var selected = siteColors[name][theme];
+    var common = colors(selected.palette);
+    common.backgroundColor = paper;
+    return deepFreeze({
+      colors: selected,
+      common: common,
+      mandelbrot: merge(common, { interiorColor: selected.palette[0] }),
+      mask: mask,
+      highlight: "#fcf2dc"
+    });
+  }
+
   // API v3 ships each effect as a descriptor `{ skin, surface, device, config }`.
   // Execution budgets (runtime.maxFps / pixelRatio / pauseWhenHidden and
   // render.resolution / smoothing) are owned by the library's per-(surface,
@@ -250,5 +289,5 @@
     return deepFreeze(effects);
   }
 
-  window.PortfolioEffectSkins = Object.freeze({ create: create });
+  window.PortfolioEffectSkins = Object.freeze({ create: create, forDesign: forDesign });
 }());

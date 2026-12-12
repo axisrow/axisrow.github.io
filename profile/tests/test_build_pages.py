@@ -11,6 +11,7 @@ from profile.sync.build_pages import (
     CANONICAL_OUTPUT_NAME,
     CASE_ASSET_FILES,
     PUBLIC_FILES,
+    SKIN_ASSET_FILES,
     VENDORED_DEMOSCENE_FILES,
     build_pages,
 )
@@ -40,7 +41,7 @@ def _seed_site_root(temp: Path) -> Path:
         target = temp / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(source.read_bytes())
-    for relative in CASE_ASSET_FILES:
+    for relative in (*CASE_ASSET_FILES, *SKIN_ASSET_FILES):
         target = temp / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes((REPO / relative).read_bytes())
@@ -273,8 +274,16 @@ class BuildPagesTests(unittest.TestCase):
             set(PUBLIC_FILES)
             | {"stars-history.json"}
             | set(VENDORED_DEMOSCENE_FILES)
-            | set(CASE_ASSET_FILES),
+            | set(CASE_ASSET_FILES)
+            | set(SKIN_ASSET_FILES),
         )
+
+    def test_skin_frames_are_allowlisted_webp_images(self) -> None:
+        self.assertEqual(len(SKIN_ASSET_FILES), 28)
+        for relative in SKIN_ASSET_FILES:
+            header = (REPO / relative).read_bytes()[:12]
+            self.assertEqual(header[:4], b"RIFF", relative)
+            self.assertEqual(header[8:12], b"WEBP", relative)
 
     def test_case_assets_exist_and_are_referenced(self) -> None:
         # Every allowlisted case asset must exist at the site root (the builder
