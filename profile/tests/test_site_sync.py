@@ -125,7 +125,7 @@ class SiteSyncTests(unittest.TestCase):
         build_pages.py splices the generated stars.html fragment into the
         deployed copy of index.html, so a hand-edited block (stale totals,
         wrong date) is silently overwritten on the next publish. Render the
-        template from the committed profile/data/stars-history.json + fork_stars
+        template from the committed profile/data/stars-history.json
         and pin the count/date against the committed index.html block.
         """
         import json
@@ -139,13 +139,7 @@ class SiteSyncTests(unittest.TestCase):
 
         data_dir = project_root / "profile" / "data"
         history = json.loads((data_dir / "stars-history.json").read_text())
-        cfg = json.loads((project_root / "profile" / "projects.json").read_text())
-        fork_stars = int(cfg["stats"]["fork_stars"])
-        chart = chart_data(history, fork_stars)
-        render_cfg = {
-            "stats": {"stars_earned": history["entries"][-1]["total"] + fork_stars},
-            "star_history": {**history, "chart": chart},
-        }
+        render_cfg = {"star_history": {**history, "chart": chart_data(history)}}
         env = make_env(project_root / "profile" / "sync" / "templates", autoescape=True)
         rendered = env.get_template("stars.html.j2").render(**render_cfg)
 

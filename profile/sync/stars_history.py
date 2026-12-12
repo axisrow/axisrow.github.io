@@ -151,7 +151,7 @@ def main() -> int:
     config = json.loads((ROOT / "projects.json").read_text())
     stats = config["stats"]
     start = date.fromisoformat(stats["star_history_start"])
-    target_initial_total = int(stats["stars_earned"]) - int(stats["fork_stars"])
+    target_initial_total = int(stats["star_history_initial_total"])
     prior = json.loads(args.history.read_text()) if args.history.exists() else None
     print("Fetching star events…", file=sys.stderr)
     history = build_history(str(config["handle"]), start, target_initial_total, prior)

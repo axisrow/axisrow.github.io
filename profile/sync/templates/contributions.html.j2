@@ -1,9 +1,36 @@
-          <details class="proof-all reveal">
-            <summary data-i18n="opensource.allSummary" data-i18n-vars='{"count":"{{ stats.merged_upstream_prs }}"}'>All {{ stats.merged_upstream_prs }} merged pull requests</summary>
+      <details class="proof-all reveal">
+        <summary data-i18n="opensource.allSummary" data-i18n-vars='{"count":"{{ stats.merged_upstream_prs }}"}'>All {{ stats.merged_upstream_prs }} merged pull requests</summary>
+        <div class="proof-search">
+          <label for="pr-search" data-i18n="opensource.search">Search by repository, PR number or title</label>
+          <input id="pr-search" type="search" autocomplete="off" aria-controls="pr-groups" />
+          <p role="status"><span data-i18n="opensource.matches">Matching PRs</span> <span id="pr-count">{{ stats.merged_upstream_prs }}</span></p>
+          <p id="pr-empty" data-i18n="opensource.empty" hidden>No matches. Try another search.</p>
+        </div>
+        <div id="pr-groups">
+{% for repo, entries in contributions_registry.groups.items() %}
+          <details class="proof-repo">
+            <summary><span>{{ repo }}</span><span class="proof-count">{{ entries | length }}</span></summary>
             <ul class="proof-all-list">
-{% for c in contributions_registry.merged %}              <li>
-                <span class="proof-all-date">{{ c.merged_at }}</span> <a href="https://github.com/{{ c.repo }}/pull/{{ c.pr_number }}" target="_blank" rel="noopener">{{ c.repo }} <span class="proof-all-number">#{{ c.pr_number }}</span></a>{% if c.featured %} <small class="proof-all-role proof-all-featured" data-i18n="opensource.roleFeatured">Featured</small>{% endif %}
-                <span class="proof-all-title">{{ c.title }}</span>
+{% for c in entries %}
+              <li>
+                <span class="proof-all-date">{{ c.merged_at }}</span>
+{% if c.link_unavailable %}
+                <span class="proof-archived"><span class="proof-all-number">#{{ c.pr_number }}</span> <span class="proof-all-title">{{ c.title }}</span></span>
+                <small class="proof-all-role" data-i18n="opensource.unavailable">Link unavailable</small>
+{% else %}
+                <a href="https://github.com/{{ c.repo }}/pull/{{ c.pr_number }}" target="_blank" rel="noopener"><span class="proof-all-number">#{{ c.pr_number }}</span> <span class="proof-all-title">{{ c.title }}</span></a>
+{% endif %}
+{% if c.role == "coauthor" %}
+                <small class="proof-all-role" data-i18n="opensource.roleCoauthor">Co-author</small>
+{% endif %}
+{% if c.featured %}
+                <small class="proof-all-role proof-all-featured" data-i18n="opensource.roleFeatured">Featured</small>
+{% endif %}
               </li>
-{% endfor %}            </ul>
+{% endfor %}
+            </ul>
+            <button class="proof-more" type="button" data-i18n="opensource.more" hidden>Show more PRs</button>
           </details>
+{% endfor %}
+        </div>
+      </details>

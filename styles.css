@@ -6,14 +6,14 @@
   --surface-solid: #f8f5ee;
   --surface-raised: #fffdf8;
   --ink: #17191d;
-  --ink-soft: #5f625f;
-  --ink-faint: #8b8b83;
+  --ink-soft: #454945;
+  --ink-faint: #505451;
   --line: rgba(23, 25, 29, 0.14);
   --line-strong: rgba(23, 25, 29, 0.28);
-  --accent: #a15f40;
+  --accent: #88482f;
   --accent-strong: #82442d;
   --accent-cool: #356b73;
-  --success: #287c59;
+  --success: #206345;
   --shadow: 0 28px 80px rgba(45, 38, 29, 0.11);
   --hero-shade: rgba(241, 238, 230, 0.96);
   --grid: rgba(23, 25, 29, 0.045);
@@ -30,10 +30,14 @@
   --glass-saturation: 1.12;
   --type-body: 16px;
   --type-body-small: 14px;
-  --type-meta: 10px;
-  --type-label: 11px;
+  --type-meta: 12px;
+  --type-label: 12px;
   --type-card-title: 17px;
+  --page-gutter: 24px;
+  --content-inset: max(var(--page-gutter), calc((100vw - var(--max-width)) / 2));
+  --section-space: clamp(40px, 5vw, 72px);
   --panel-space: clamp(24px, 4vw, 48px);
+  --card-gap: 16px;
   --card-space: 24px;
   --row-space: 16px;
   --surface-radius: 12px;
@@ -48,7 +52,7 @@
   --surface-raised: #151a21;
   --ink: #f0ede5;
   --ink-soft: #a9adae;
-  --ink-faint: #72787d;
+  --ink-faint: #b0b6bc;
   --line: rgba(240, 237, 229, 0.12);
   --line-strong: rgba(240, 237, 229, 0.24);
   --accent: #dc8d67;
@@ -146,7 +150,7 @@ a {
   min-height: 54px;
   align-items: center;
   gap: 18px;
-  padding: 7px 8px 7px 12px;
+  padding: 7px 8px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: color-mix(in srgb, var(--surface-solid) 82%, transparent);
@@ -331,7 +335,7 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 12px;
   font-family: "IBM Plex Mono", monospace;
   letter-spacing: 0.02em;
   line-height: 1;
@@ -378,7 +382,7 @@ main {
   min-height: 100svh;
   align-items: center;
   overflow: hidden;
-  padding: 148px max(28px, calc((100vw - var(--max-width)) / 2)) 104px;
+  padding: clamp(100px, 13vh, 148px) var(--content-inset) clamp(56px, 7vh, 104px);
   border-bottom: 1px solid var(--line);
   isolation: isolate;
 }
@@ -396,7 +400,7 @@ main {
 .hero-copy {
   position: relative;
   z-index: 3;
-  width: min(64%, 770px);
+  width: min(65%, 770px);
 }
 
 .availability {
@@ -448,7 +452,7 @@ main {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 34px;
+  margin-top: 24px;
 }
 
 .button {
@@ -493,8 +497,8 @@ main {
 .hero-stats {
   display: grid;
   max-width: 650px;
-  grid-template-columns: repeat(3, 1fr);
-  margin-top: clamp(34px, 5vh, 54px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: clamp(28px, 4vh, 40px);
   border-top: 1px solid var(--line);
 }
 
@@ -506,7 +510,7 @@ main {
   grid-template-rows: auto auto;
   align-content: start;
   gap: 7px;
-  padding: 20px 22px 0 0;
+  padding: 16px 16px 0 0;
 }
 
 .hero-stats dd {
@@ -518,13 +522,18 @@ main {
 }
 
 .hero-stats div + div {
-  padding-left: 22px;
+  padding-left: 16px;
   border-left: 1px solid var(--line);
 }
 
+.hero-stats div:last-child {
+  padding-right: 0;
+}
+
 .hero-stats dt {
+  overflow-wrap: anywhere;
   color: var(--ink-faint);
-  font: 400 10px/1.4 "IBM Plex Mono", monospace;
+  font: 400 12px/1.4 "IBM Plex Mono", monospace;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -703,39 +712,40 @@ main {
 
 .hero-foot {
   position: absolute;
-  right: max(28px, calc((100vw - var(--max-width)) / 2));
+  right: var(--content-inset);
   bottom: 24px;
-  left: max(28px, calc((100vw - var(--max-width)) / 2));
+  left: var(--content-inset);
   z-index: 5;
   display: flex;
   justify-content: space-between;
   color: var(--ink-faint);
-  font: 400 9px/1 "IBM Plex Mono", monospace;
+  font: 400 12px/1 "IBM Plex Mono", monospace;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
 .section {
   position: relative;
-  width: min(calc(100% - 48px), var(--max-width));
+  width: min(calc(100% - 2 * var(--page-gutter)), var(--max-width));
   margin: 0 auto;
-  padding: clamp(88px, 10vw, 136px) 0;
+  padding: var(--section-space) 0;
   border-bottom: 1px solid var(--line);
 }
 
 /* Projects keeps a deliberately shorter intro: the section is reached by
    anchor (#projects) and the first cards must clear the fold on a 390x844
    viewport without a second scroll. */
+.section-stars,
 .section-projects {
-  padding: clamp(52px, 6vw, 88px) 0;
+  padding-block: clamp(24px, 3.5vw, 48px);
 }
 
 .section-heading {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(270px, 0.75fr);
-  gap: 48px;
+  gap: 20px 48px;
   align-items: end;
-  margin-bottom: 50px;
+  margin-bottom: clamp(24px, 3vw, 40px);
 }
 
 .eyebrow {
@@ -743,7 +753,6 @@ main {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-bottom: -24px;
   color: var(--accent);
   font: 500 var(--type-label)/1 "IBM Plex Mono", monospace;
   letter-spacing: 0.12em;
@@ -817,7 +826,7 @@ main {
 .projects-field {
   display: flex;
   justify-content: flex-end;
-  padding: 14px max(16px, calc((100% - var(--max-width)) / 2));
+  padding: var(--page-gutter) var(--content-inset);
 }
 
 .projects-field-visual,
@@ -858,19 +867,14 @@ main {
   flex-direction: column;
   justify-content: flex-start;
   margin: 0;
-  padding: clamp(18px, 2.5vw, 28px) var(--panel-space) var(--panel-space);
+  padding: min(var(--panel-space), 28px) var(--panel-space);
 }
 
 .projects-field-copy .eyebrow,
 .stars-field-copy .eyebrow {
   display: flex;
   grid-column: auto;
-  margin: 0 0 20px;
-}
-
-/* Compact intro: tighter eyebrow gap than the shared rule above gives. */
-.projects-field-copy .eyebrow {
-  margin-bottom: 12px;
+  margin: 0 0 16px;
 }
 
 .projects-field-copy .section-title {
@@ -884,15 +888,11 @@ main {
 }
 
 .project-surface {
-  margin-top: 20px;
-  padding: clamp(10px, 2vw, 18px) var(--card-space) var(--card-space);
+  margin-top: var(--page-gutter);
+  padding: var(--card-space);
   border: 0;
   border-radius: 0;
   background: transparent;
-}
-
-.project-surface > .group-title:first-child {
-  margin-top: 0;
 }
 
 .project-surface .card {
@@ -905,7 +905,7 @@ main {
 }
 
 .case-study {
-  margin-top: 14px;
+  margin-top: var(--card-gap);
   padding: var(--card-space);
   border: 1px solid var(--line);
   border-radius: var(--surface-radius);
@@ -936,51 +936,101 @@ main {
   overflow-wrap: anywhere;
 }
 
+.case-workflow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--card-space);
+  align-items: center;
+  margin: var(--card-space) 0 0;
+}
+
 .case-figure {
   display: block;
-  max-width: 100%;
+  width: 100%;
   height: auto;
-  margin-top: 16px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
 }
 
-.case-diagram {
-  margin-top: 8px;
+.case-steps {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  counter-reset: step;
 }
 
-.case-diagram > summary {
-  width: fit-content;
-  padding: 10px 0;
+.case-steps li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  counter-increment: step;
+}
+
+.case-steps li::before {
+  content: counter(step, decimal-leading-zero);
+  flex: none;
+  white-space: nowrap;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
   color: var(--accent-strong);
-  font-size: var(--type-body-small);
-  cursor: pointer;
+  font: 500 13px/1.2 "IBM Plex Mono", monospace;
 }
 
-.case-diagram-hint {
-  margin-bottom: 8px;
-  color: var(--ink-soft);
-  font-size: var(--type-body-small);
+.diagram-open {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--accent-strong);
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: zoom-in;
 }
 
-.case-diagram-viewport {
+#diagram-viewer {
+  margin: auto;
+  width: 100vw;
+  height: 100dvh;
   max-width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  max-height: 100%;
+  padding: clamp(16px, 5vw, 80px);
+  border: 0;
+  background: var(--page);
+  color: var(--ink);
 }
 
-.case-diagram-full {
-  display: block;
-  max-width: none;
+body:has(#diagram-viewer[open]) { overflow: hidden; }
+
+.diagram-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  overflow-wrap: anywhere;
 }
+
+.diagram-header h2 {
+  font-size: clamp(18px, 3vw, 32px);
+}
+
+#diagram-viewer .case-workflow {
+  max-width: 1280px;
+  margin: var(--panel-space) auto 0;
+}
+
+#diagram-viewer li {
+  font-size: clamp(18px, 2vw, 28px);
+}
+
 
 .case-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-  margin: 18px 0 0;
+  gap: var(--card-space);
+  margin: var(--card-gap) 0 0;
 }
 
 .case-grid dt {
@@ -991,29 +1041,34 @@ main {
 }
 
 .case-grid dd {
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   color: var(--ink-soft);
   font-size: var(--type-body-small);
   line-height: 1.55;
 }
 
+.case-role span:first-child {
+  color: var(--ink);
+  font-weight: 600;
+  margin-right: 0.6em;
+}
+
 .case-role {
-  margin: 18px 0 0;
+  margin: var(--card-space) 0 0;
   color: var(--ink-faint);
-  font: 400 11px/1.5 "IBM Plex Mono", monospace;
+  font: 400 12px/1.5 "IBM Plex Mono", monospace;
 }
 
 .case-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 22px;
-  margin-top: 14px;
+  gap: 4px 16px;
+  margin-top: 8px;
 }
 
 .case-link {
-  color: var(--accent);
-  font: 500 11px/1.4 "IBM Plex Mono", monospace;
-  text-decoration: none;
+  color: var(--accent-strong);
+  font: 500 13px/1.4 "IBM Plex Mono", monospace;
 }
 
 .case-link:hover {
@@ -1028,11 +1083,10 @@ main {
 
 .stars-field {
   display: grid;
-  min-height: 430px;
   grid-template-columns: minmax(360px, 0.38fr) minmax(0, 0.62fr);
   align-items: stretch;
   gap: 24px;
-  padding: 16px max(16px, calc((100% - var(--max-width)) / 2));
+  padding: var(--page-gutter) var(--content-inset);
   border-block: 1px solid var(--line);
   background: linear-gradient(90deg, transparent 0 28%, var(--field) 74%, transparent 100%);
 }
@@ -1042,7 +1096,7 @@ main {
   z-index: 2;
   display: flex;
   width: auto;
-  min-height: 398px;
+  min-height: 0;
   flex-direction: column;
   justify-content: center;
   margin: 0;
@@ -1050,19 +1104,19 @@ main {
 }
 
 .stars-field-copy .section-title {
-  font-size: clamp(44px, 5vw, 70px);
+  font-size: clamp(32px, 3.6vw, 48px);
 }
 
 .stars-field-copy .section-note {
-  margin-top: 22px;
+  margin-top: 16px;
 }
 
 .stars-current {
   display: flex;
   align-items: baseline;
   gap: 14px;
-  margin-top: auto;
-  padding-top: 22px;
+  margin-top: 20px;
+  padding-top: 14px;
   border-top: 1px solid var(--line);
 }
 
@@ -1073,7 +1127,7 @@ main {
 
 .stars-current span {
   color: var(--ink-faint);
-  font: 500 9px/1.4 "IBM Plex Mono", monospace;
+  font: 500 12px/1.4 "IBM Plex Mono", monospace;
   text-transform: uppercase;
 }
 
@@ -1084,17 +1138,18 @@ main {
   width: 100%;
   min-width: 0;
   align-items: center;
-  padding: 28px 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  flex-direction: column;
+  justify-content: center;
+  padding: 24px 18px 12px;
+  border: 1px solid var(--veil-border);
+  border-radius: var(--surface-radius);
+  background: var(--veil);
   box-shadow: none;
 }
 
 .proof-field {
   display: flex;
-  /* min-height, not height: the card (summary + five rows + the collapsible
-     registry) sizes the field. A fixed height made the card overflow upward,
+  /* The featured rows size the field. A fixed height made the card overflow upward,
      where the heading wash painted over the counter. */
   min-height: 412px;
   align-items: center;
@@ -1146,12 +1201,11 @@ main {
   width: min(860px, 70%);
   min-height: 336px;
   flex-direction: column;
-  margin: 0 auto 0 max(16px, calc((100% - var(--max-width)) / 2));
+  margin: var(--page-gutter) auto var(--page-gutter) var(--content-inset);
   overflow: hidden;
   border: 1px solid var(--veil-border);
   border-radius: var(--surface-radius);
-  /* Keep the canvas as atmosphere around the card, not underneath its copy. */
-  background: color-mix(in srgb, var(--glass-bg-strong) 88%, transparent);
+  background: var(--veil);
   backdrop-filter: blur(10px) saturate(1.05);
 }
 
@@ -1217,10 +1271,10 @@ main {
   white-space: nowrap;
 }
 
-/* Label marking the five proof rows as a selection, plus the collapsible
+/* Label marking featured proof rows as a selection, plus the collapsible
    full registry of merged PRs generated into PROFILE:CONTRIBUTIONS. */
 .proof-note {
-  padding: 10px var(--card-space);
+  padding: 12px var(--card-space);
   border-bottom: 1px solid var(--line);
   color: var(--ink-soft);
   font-size: 13px;
@@ -1228,7 +1282,58 @@ main {
 }
 
 .proof-all {
-  border-bottom: 1px solid var(--line);
+  margin-top: var(--page-gutter);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--surface-radius);
+  background: var(--surface);
+}
+
+.proof-search {
+  display: grid;
+  gap: 8px;
+  padding: 8px var(--card-space) var(--card-space);
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.proof-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface-solid);
+  font: inherit;
+  font-size: 16px;
+}
+
+.proof-more {
+  min-height: 44px;
+  margin: 0 var(--card-space) var(--row-space);
+  padding-inline: 16px;
+  color: var(--accent-strong);
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface-solid);
+}
+
+.proof-more:hover { border-color: currentColor; }
+
+.proof-repo {
+  border-top: 1px solid var(--line);
+}
+
+.proof-repo summary {
+  overflow-wrap: anywhere;
+}
+
+.proof-count {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--accent-strong);
 }
 
 .proof-all summary {
@@ -1252,18 +1357,17 @@ main {
   color: var(--accent);
 }
 
-.proof-all[open] summary::before {
+.proof-all[open] > summary::before,
+.proof-repo[open] > summary::before {
   content: "−";
 }
 
 .proof-all-list {
-  max-height: 320px;
-  overflow-y: auto;
   padding: 0 var(--card-space) var(--row-space);
   border-top: 1px dashed var(--line);
 }
 
-.proof-all-list li {
+.proof-all-list li:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -1277,12 +1381,17 @@ main {
   border-bottom: 0;
 }
 
+.proof-archived,
 .proof-all-list a {
   min-width: 0;
+  flex: 1 1 300px;
+  padding-block: 6px;
   color: var(--ink);
   font: 500 13px/1.35 "IBM Plex Mono", monospace;
   overflow-wrap: anywhere;
 }
+
+.proof-all-list a:hover { text-decoration: underline; }
 
 .proof-all-number {
   color: var(--accent);
@@ -1291,7 +1400,7 @@ main {
 
 .proof-all-date {
   color: var(--ink-faint);
-  font: 500 11px/1.35 "IBM Plex Mono", monospace;
+  font: 500 12px/1.35 "IBM Plex Mono", monospace;
   white-space: nowrap;
 }
 
@@ -1301,7 +1410,7 @@ main {
 
 .proof-all-role {
   color: var(--success);
-  font: 700 11px/1.35 "IBM Plex Mono", monospace;
+  font: 700 12px/1.35 "IBM Plex Mono", monospace;
   white-space: nowrap;
 }
 
@@ -1317,7 +1426,7 @@ main {
   position: relative;
   left: 50%;
   width: 100vw;
-  padding: var(--panel-space) max(var(--panel-space), calc((100vw - var(--max-width)) / 2));
+  padding: var(--panel-space) var(--content-inset);
   border: 0;
   border-block: 1px solid var(--veil-border);
   border-radius: 0;
@@ -1347,10 +1456,13 @@ main {
 }
 
 .contact-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
   position: relative;
   left: 50%;
   width: 100vw;
-  padding: clamp(24px, 5vw, 70px);
+  padding: var(--page-gutter) var(--content-inset);
   overflow: hidden;
   isolation: isolate;
   border-block: 1px solid var(--veil-border);
@@ -1399,7 +1511,7 @@ main {
 
 .effect-caption span,
 .effect-caption small {
-  font: 500 10px/1.4 "IBM Plex Mono", monospace;
+  font: 500 12px/1.4 "IBM Plex Mono", monospace;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -1431,7 +1543,7 @@ main {
 }
 
 .group-title {
-  margin: 46px 0 17px;
+  margin: 0 0 var(--card-gap);
   color: var(--ink-faint);
   font: 500 var(--type-label)/1 "IBM Plex Mono", monospace;
   letter-spacing: 0.12em;
@@ -1441,13 +1553,13 @@ main {
 .cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: var(--card-gap);
 }
 
 .card {
   position: relative;
   display: flex;
-  min-height: 188px;
+  min-height: 164px;
   flex-direction: column;
   padding: var(--card-space);
   overflow: hidden;
@@ -1483,7 +1595,7 @@ main {
   display: block;
   margin-bottom: 12px;
   color: var(--ink-faint);
-  font: 500 9px/1 "IBM Plex Mono", monospace;
+  font: 500 12px/1 "IBM Plex Mono", monospace;
   letter-spacing: 0.12em;
 }
 
@@ -1505,7 +1617,7 @@ main {
 }
 
 .card-desc {
-  margin-top: 18px;
+  margin-top: 12px;
   color: var(--ink-soft);
   font-size: var(--type-body-small);
   line-height: 1.55;
@@ -1522,20 +1634,41 @@ main {
 .card-link,
 .card-meta {
   margin-top: auto;
-  padding-top: 24px;
+  padding-top: 16px;
   color: var(--ink-faint);
-  font: 400 10px/1.4 "IBM Plex Mono", monospace;
+  font: 400 12px/1.4 "IBM Plex Mono", monospace;
 }
 
-.card-link {
-  opacity: 0;
-  transform: translateY(5px);
-  transition: opacity 180ms ease, transform 180ms ease;
+.cards.case-cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.card:hover .card-link {
-  opacity: 1;
-  transform: translateY(0);
+.case-cards .card {
+  min-height: 0;
+  border-top: 3px solid var(--accent);
+}
+
+.case-cards .case-links {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.case-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+  text-underline-offset: 4px;
+}
+
+.case-links a:hover,
+.case-links .case-link:first-child {
+  text-decoration: underline;
+}
+
+.case-study + .project-cards {
+  margin-top: var(--card-gap);
 }
 
 .timeline {
@@ -1548,14 +1681,14 @@ main {
 .timeline-item {
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr);
-  gap: 28px;
-  padding: 38px 0;
+  gap: var(--card-space);
+  padding: clamp(20px, 2vw, 32px) 0;
   border-bottom: 1px solid var(--line);
 }
 
 .timeline-index {
   color: var(--accent);
-  font: 500 11px/1.5 "IBM Plex Mono", monospace;
+  font: 500 12px/1.5 "IBM Plex Mono", monospace;
 }
 
 .timeline-head {
@@ -1573,12 +1706,12 @@ main {
 
 .timeline-head span {
   color: var(--ink-faint);
-  font: 400 11px/1 "IBM Plex Mono", monospace;
+  font: 400 12px/1 "IBM Plex Mono", monospace;
   white-space: nowrap;
 }
 
 .timeline-org {
-  margin: 8px 0 22px;
+  margin: 8px 0 16px;
   color: var(--accent-strong);
   font-size: 14px;
 }
@@ -1649,7 +1782,7 @@ main {
   border-radius: 8px;
   background: var(--surface-solid);
   color: var(--ink-soft);
-  font: 400 11px/1 "IBM Plex Mono", monospace;
+  font: 400 12px/1 "IBM Plex Mono", monospace;
 }
 
 .stars-chart {
@@ -1667,6 +1800,14 @@ main {
   width: 100%;
   height: auto;
   overflow: visible;
+}
+
+.stars-scrubber {
+  width: calc(100% - 44px);
+  margin-left: 24px;
+  min-height: 32px;
+  cursor: pointer;
+  accent-color: var(--accent);
 }
 
 .stars-hit-area {
@@ -1734,12 +1875,15 @@ main {
 
 .stars-summary span {
   color: var(--ink-faint);
-  font: 400 10px/1.4 "IBM Plex Mono", monospace;
+  font: 400 12px/1.4 "IBM Plex Mono", monospace;
   text-transform: uppercase;
 }
 
 .section-contact {
-  padding-bottom: 34px;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100svh - 88px);
+  padding: var(--page-gutter) 0;
   border-bottom: 0;
 }
 
@@ -1750,7 +1894,6 @@ main {
   z-index: 2;
   width: min(940px, 82%);
   padding: var(--panel-space);
-  margin-left: 4%;
   border: 1px solid var(--veil-border);
   border-radius: var(--surface-radius);
   /* Background, blur, border and shadow come from the shared glass system. */
@@ -1759,19 +1902,17 @@ main {
 
 .contact-card h2 {
   max-width: 880px;
-  margin-top: 30px;
-  font-size: clamp(44px, 7.5vw, 92px);
+  margin-top: 18px;
+  font-size: clamp(40px, 5vw, 68px);
   font-weight: 600;
   letter-spacing: -0.058em;
   line-height: 0.95;
-  /* Safety net only: sizes above are tuned so the longest locale word
-     (RU "действительно") wraps naturally without mid-word breaks. */
   overflow-wrap: break-word;
 }
 
 .contact-card > p:not(.availability) {
   max-width: 660px;
-  margin-top: 28px;
+  margin-top: 16px;
   color: var(--ink-soft);
   font-size: 18px;
 }
@@ -1780,9 +1921,9 @@ main {
   display: flex;
   justify-content: space-between;
   gap: 24px;
-  padding-top: 28px;
+  padding-top: var(--page-gutter);
   color: var(--ink-faint);
-  font: 400 10px/1.5 "IBM Plex Mono", monospace;
+  font: 400 12px/1.5 "IBM Plex Mono", monospace;
 }
 
 .site-footer a {
@@ -1822,7 +1963,6 @@ main {
   }
 
   .hero-lead {
-    margin-top: 24px;
     font-size: 20px;
   }
 
@@ -1876,11 +2016,12 @@ main {
 
   .section-heading {
     grid-template-columns: 1fr;
-    gap: 24px;
+    gap: 16px;
   }
 
-  .eyebrow {
-    margin-bottom: 0;
+  .stars-field .stars-chart {
+    width: calc(100% - 2 * var(--page-gutter));
+    margin: 0 var(--page-gutter) var(--page-gutter);
   }
 
   .cards {
@@ -1891,7 +2032,6 @@ main {
 @media (min-width: 801px) and (max-width: 1180px) {
   :root {
     --panel-space: 24px;
-    --effect-field-gutter: 24px;
     --panel-veil: color-mix(in srgb, var(--veil-solid) 88%, transparent);
   }
 
@@ -1904,9 +2044,9 @@ main {
   }
 
   .projects-field-copy {
-    width: calc(100% - (var(--effect-field-gutter) * 2));
-    margin: var(--effect-field-gutter);
-    padding: 18px var(--panel-space) var(--panel-space);
+    width: calc(100% - (var(--page-gutter) * 2));
+    margin: var(--page-gutter);
+    padding: var(--panel-space);
     background: var(--panel-veil);
     backdrop-filter: none;
   }
@@ -1923,20 +2063,19 @@ main {
   .stars-field {
     grid-template-columns: 1fr;
     gap: 0;
-    padding: 14px;
+    padding: 0;
   }
 
   .stars-field-copy {
-    width: calc(100% - (var(--effect-field-gutter) * 2));
+    width: calc(100% - (var(--page-gutter) * 2));
     min-height: 0;
-    margin: var(--effect-field-gutter);
+    margin: var(--page-gutter);
     padding: var(--panel-space);
     background: var(--panel-veil);
     backdrop-filter: none;
   }
 
   .stars-field .stars-chart {
-    width: 100%;
     min-height: 260px;
     padding: 18px;
   }
@@ -1970,8 +2109,8 @@ main {
   }
 
   .proof-field-copy {
-    width: calc(100% - (var(--effect-field-gutter) * 2));
-    margin: var(--effect-field-gutter);
+    width: calc(100% - (var(--page-gutter) * 2));
+    margin: var(--page-gutter);
     background: var(--panel-veil);
     backdrop-filter: none;
   }
@@ -2004,7 +2143,8 @@ main {
 @media (max-width: 800px) {
   :root {
     --panel-space: 24px;
-    --effect-field-gutter: 24px;
+    --card-space: 16px;
+    --card-gap: 12px;
     /* Preserve the desktop "field behind a card" composition on a narrow
        screen. The card needs more opacity than desktop, but must not become a
        separate illustration or let the live canvas blur its text. */
@@ -2016,20 +2156,7 @@ main {
     --panel-veil: color-mix(in srgb, var(--page) 86%, transparent);
   }
 
-  /* The secondary tones were picked for a near-opaque panel. Over a live field
-     they drop under AA, so step them towards the body colour inside every
-     panel that now shows a canvas through.
-
-     --success and --accent go with them, but only in the light theme. At 88%
-     the darkest backdrop a panel can composite is #e4e4df (the veil over the
-     palette's #526b75 stop), and against it the global green lands at 4.01:1
-     and the global terracotta at 3.91:1 -- both under AA for the 9px
-     .proof-row small and the 11px .timeline-index that carry them over a live
-     canvas. Darkening each by ~11% holds the hue and clears 4.6:1. Note this
-     block deliberately does not cover .project-surface: it is a .veil-panel,
-     but no effect canvas sits behind it, so its cards keep the global tones
-     against a flat surface. The dark theme needs no equivalent either -- its
-     worst backdrop is #29251c and every token already sits above 5.6:1. */
+  /* Keep small labels readable even over a changing canvas. */
   :root[data-theme="light"] .hero-copy-plane,
   :root[data-theme="light"] .projects-field-copy,
   :root[data-theme="light"] .proof-field-copy,
@@ -2156,8 +2283,8 @@ main {
 
   .hero {
     min-height: 100svh;
-    align-items: flex-end;
-    padding: 124px 20px 80px;
+    align-items: center;
+    padding: 108px var(--page-gutter) 64px;
   }
 
   .hero-copy {
@@ -2166,7 +2293,7 @@ main {
 
   .availability {
     max-width: 280px;
-    font-size: 9px;
+    font-size: 12px;
   }
 
   .hero h1 {
@@ -2176,37 +2303,36 @@ main {
 
   .hero-lead {
     max-width: 92%;
-    margin-top: 30px;
+    margin-top: 0;
     font-size: 18px;
   }
 
   .hero-copy-plane {
     width: 100%;
     margin-top: 24px;
-    padding: 18px;
-    /* Alpha comes from --panel-veil (55% light / 50% dark); the blur carries
-       the rest of the legibility. */
+    padding: var(--panel-space);
     background: var(--panel-veil);
     backdrop-filter: blur(4px) saturate(1.05);
   }
 
   .hero-actions {
-    margin-top: 26px;
+    margin-top: 22px;
+    gap: 8px;
   }
 
   .button {
     min-height: 44px;
-    padding-inline: 16px;
+    padding-inline: 12px;
     font-size: 13px;
   }
 
   .hero-stats {
-    margin-top: 42px;
+    margin-top: 28px;
   }
 
   .hero-stats div {
     gap: 4px;
-    padding: 15px 6px 0 0;
+    padding: 16px 8px 0 0;
   }
 
   .hero-stats div + div {
@@ -2241,33 +2367,19 @@ main {
     opacity: 1;
   }
 
-  /* The blurred copy plane now carries the contrast on its own, so the wash
-     only needs to soften the very bottom edge instead of half the field. */
+  /* Soften the image beneath the mobile headline as well as the bottom edge. */
   .hero-visual::after {
-    background: linear-gradient(to bottom, transparent 74%, var(--hero-shade));
+    background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--page) 55%, transparent) 42% 57%, transparent 74%, var(--hero-shade));
   }
 
   .hero-foot {
-    right: 20px;
-    bottom: 15px;
-    left: 20px;
+    right: var(--page-gutter);
+    bottom: 16px;
+    left: var(--page-gutter);
   }
 
   .hero-foot span:first-child {
     display: none;
-  }
-
-  .section {
-    width: min(calc(100% - 48px), var(--max-width));
-    padding: 82px 0;
-  }
-
-  .section-projects {
-    padding: 52px 0;
-  }
-
-  .section-heading {
-    margin-bottom: 34px;
   }
 
   .section-title {
@@ -2314,11 +2426,11 @@ main {
 
   /* Keep the desktop layering: the panel stays above a live canvas. */
   .projects-field-copy {
-    width: calc(100% - (var(--effect-field-gutter) * 2));
+    width: calc(100% - (var(--page-gutter) * 2));
     height: auto;
     min-height: 0;
-    margin: var(--effect-field-gutter);
-    padding: 18px var(--panel-space) var(--panel-space);
+    margin: var(--page-gutter);
+    padding: var(--panel-space);
     background: var(--panel-veil);
     backdrop-filter: none;
   }
@@ -2337,11 +2449,6 @@ main {
     mask-image: none;
   }
 
-  .project-surface {
-    margin-top: 12px;
-    padding: var(--card-space);
-  }
-
   .stars-field {
     display: flex;
     min-height: 0;
@@ -2353,9 +2460,9 @@ main {
   /* Now that a starfield runs behind it, this panel joins the other
      canvas-backed panels: same gutter variable, same translucent veil. */
   .stars-field-copy {
-    width: calc(100% - (var(--effect-field-gutter) * 2));
-    min-height: 350px;
-    margin: var(--effect-field-gutter);
+    width: calc(100% - (var(--page-gutter) * 2));
+    min-height: 0;
+    margin: var(--page-gutter);
     padding: var(--panel-space);
     background: var(--panel-veil);
     backdrop-filter: none;
@@ -2393,15 +2500,13 @@ main {
     top: auto;
     right: auto;
     bottom: auto;
-    width: 100%;
     min-height: 150px;
-    padding: 12px 8px;
+    padding: 28px 10px 6px;
   }
 
   .stars-current {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 4px;
+    align-items: center;
+    gap: 12px;
   }
 
   .proof-field {
@@ -2412,9 +2517,9 @@ main {
   }
 
   .proof-field-copy {
-    width: calc(100% - (var(--effect-field-gutter) * 2));
+    width: calc(100% - (var(--page-gutter) * 2));
     height: auto;
-    margin: var(--effect-field-gutter);
+    margin: var(--page-gutter);
     background: var(--panel-veil);
     backdrop-filter: none;
   }
@@ -2456,14 +2561,8 @@ main {
     white-space: normal;
   }
 
-  .contact-field {
-    width: 100vw;
-    padding: 12px;
-  }
-
   .contact-card {
     width: 100%;
-    margin-left: 0;
   }
 
   .plasma-frame {
@@ -2480,23 +2579,19 @@ main {
     font-size: 38px;
   }
 
-  .cards {
-    grid-template-columns: 1fr;
+  .cards,
+  .cards.case-cards {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .card {
-    min-height: 170px;
-  }
-
-  .card-link {
-    opacity: 1;
-    transform: none;
+    min-height: 0;
   }
 
   .timeline-item {
     grid-template-columns: 36px minmax(0, 1fr);
     gap: 12px;
-    padding: 30px 0;
+    padding: 20px 0;
   }
 
   .timeline-head {
@@ -2511,7 +2606,7 @@ main {
 
   .about-grid {
     grid-template-columns: 1fr;
-    gap: 32px;
+    gap: 24px;
   }
 
   .about-copy {
@@ -2539,8 +2634,6 @@ main {
   }
 
   .contact-card h2 {
-    /* Lower floor and slope so the longest locale word fits the ~246px
-       column at 320px (13vw/42px overflowed it by ~24px in RU). */
     font-size: clamp(34px, 10.5vw, 62px);
   }
 
@@ -2550,6 +2643,7 @@ main {
   }
 
   .site-footer {
+    gap: 8px;
     align-items: flex-start;
     flex-direction: column;
   }
@@ -2652,7 +2746,6 @@ main {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 14px;
 }
 
 .filter-pill {
@@ -2680,6 +2773,7 @@ main {
 }
 
 .project-group {
+  padding-top: 24px;
   transition: opacity 240ms ease, transform 240ms ease;
 }
 
@@ -2714,8 +2808,8 @@ main {
 
 .copy-toast {
   position: fixed;
-  bottom: 28px;
-  right: 28px;
+  bottom: var(--page-gutter);
+  right: var(--page-gutter);
   z-index: 200;
   display: flex;
   align-items: center;
@@ -2767,10 +2861,10 @@ main {
 
 .fx-playground {
   position: fixed;
-  bottom: 24px;
-  right: 24px;
+  bottom: var(--page-gutter);
+  right: var(--page-gutter);
   z-index: 120;
-  width: min(320px, calc(100vw - 32px));
+  width: min(320px, calc(100vw - 2 * var(--page-gutter)));
   padding: 18px;
   border: 1px solid var(--line-strong);
   border-radius: 16px;
@@ -2808,7 +2902,7 @@ main {
   background: color-mix(in srgb, var(--accent) 15%, transparent);
   color: var(--accent);
   font-family: "IBM Plex Mono", monospace;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -2839,10 +2933,13 @@ main {
   gap: 12px;
 }
 
+.fx-row:has(:disabled) { color: var(--ink-soft); }
+
 .fx-row {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 .fx-label {
@@ -2852,13 +2949,14 @@ main {
 }
 
 .fx-range {
+  min-width: 70px;
   flex: 1;
   accent-color: var(--accent);
 }
 
 .fx-val {
   font-family: "IBM Plex Mono", monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink);
   min-width: 34px;
   text-align: right;
@@ -2880,4 +2978,136 @@ main {
   padding: 8px;
   font-size: 12px;
   text-align: center;
+}
+
+.resume-button {
+  justify-self: start;
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+@media (max-width: 1180px) {
+  .stars-field-copy.veil-panel, .projects-field-copy.veil-panel, .contact-card.veil-panel {
+    background: var(--panel-veil);
+  }
+}
+
+html:not(.translated) .lang-select-label,
+html:not(.js) :is(.menu-toggle, .theme-select-label, .fx-toggle, .project-filter-bar, .copy-button, .proof-search, .resume-button) {
+  display: none;
+}
+
+@media (max-width: 800px) {
+  html:not(.js) .topbar { position: static; }
+  html:not(.js) .topbar-inner { grid-template-columns: 1fr auto; }
+  html:not(.js) .section-nav {
+    position: static;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    border: 0;
+    box-shadow: none;
+    background: none;
+  }
+
+  .case-workflow { grid-template-columns: minmax(0, 1fr); }
+  .case-head { flex-wrap: wrap; gap: 8px; }
+  .case-steps { gap: 10px; }
+  .case-steps li { font-size: 14px; }
+  .section-contact { min-height: calc(100svh - 84px); }
+  .proof-all summary { font-size: 12px; }
+  .section-heading { grid-template-columns: minmax(0, 1fr); }
+  .section-title { overflow-wrap: anywhere; }
+  .case-grid dd, .case-links a { overflow-wrap: anywhere; }
+  .contact-actions { margin-top: 16px; }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --page-gutter: 16px;
+    --panel-space: 16px;
+  }
+}
+
+@media (max-width: 380px) {
+  .topbar-inner, .topbar-actions { gap: 4px; }
+  .project-surface { padding: 12px; }
+  .project-filter-bar { gap: 6px; }
+  .filter-pill { padding-inline: 10px; }
+  .case-links { gap: 0 12px; }
+}
+
+/* Reuse the current language, live PR count and contact links in the résumé. */
+@page { margin: 15mm; }
+@media print {
+  html, body {
+    --ink: #17191d;
+    --ink-soft: #30363d;
+    --ink-faint: #454945;
+    --accent-strong: #784126;
+    color-scheme: light;
+    background: white;
+    font: 11pt/1.4 system-ui, sans-serif;
+    color: var(--ink);
+    overflow: visible;
+  }
+  .topbar, .scroll-progress, .hero-visual, .hero-actions, .hero-foot, .hero-stats,
+  .availability, #stars, #projects, #opensource, .eyebrow, .resume-button,
+  .timeline-index, .experience-field-visual, .about-field-visual, .about-copy,
+  #about .section-heading, .contact-field-visual, .contact-card > :not(.contact-actions),
+  .site-footer, #fx-playground, .copy-button, .copy-toast, #diagram-viewer,
+  .hero::before, .timeline-item li::before { display: none !important; }
+
+  .js .reveal, .hero, .hero-copy, .hero-copy-plane, .section, .veil-panel,
+  .contact-field, .about-grid, .section-heading, .timeline, .timeline-item, .stack-panel {
+    position: static;
+    display: block;
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none;
+    width: auto;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    color: var(--ink);
+    background: none !important;
+    box-shadow: none;
+    backdrop-filter: none;
+    border: none;
+    overflow: visible;
+  }
+  .hero h1 { margin: 0; font-size: 30pt; line-height: 1.1; }
+  .hero-lead { margin: 8pt 0 14pt; font-size: 12pt; max-width: none; }
+  .section-contact { min-height: 0; }
+  .section-experience .section-title { font-size: 18pt; }
+  .hero-copy-plane { padding-bottom: 4pt; }
+  .stack-panel .panel-label { margin-bottom: 8pt; }
+  .js .timeline-item, .js .stack-panel, .timeline-item, .stack-panel, .contact-card {
+    margin-top: 12pt;
+    padding-top: 10pt;
+    border: none;
+    border-radius: 0;
+    border-top: 1pt solid #aaa;
+    break-inside: avoid;
+  }
+  .timeline-head { flex-flow: row wrap; align-items: baseline; }
+  .timeline-head h3 { font-size: 13pt; }
+  .timeline-org { margin: 3pt 0 6pt; }
+  .timeline-item ul { gap: 4pt; list-style: disc; padding-left: 14pt; }
+  .timeline-item li { padding: 0; }
+  .stack-list { gap: 5pt 10pt; }
+  .stack-list li { padding: 0; background: none; border: none; font-size: 10pt; }
+  .contact-actions { display: flex; flex-flow: row wrap; margin: 0; }
+  .contact-actions a.button {
+    font: 10pt/1.5 system-ui, sans-serif;
+    color: var(--ink);
+    background: none;
+    min-height: 0;
+    border: 0;
+    padding: 0;
+  }
+  .contact-actions a.button[target] { font-size: 0; }
+  .contact-actions a.button[target]::after { content: attr(href); font-size: 10pt; }
 }

@@ -5,8 +5,8 @@
         </div>
         <div class="projects-field-copy veil-panel">
           <p class="eyebrow"><span>02</span> <span data-i18n="projects.eyebrow">Selected Work</span></p>
-          <h2 class="section-title" data-i18n="projects.title">Systems with measurable output</h2>
-          <p class="section-note"><span data-i18n="projects.notePrefix">Original repositories with the stars — see all at </span><a href="https://github.com/{{ handle }}?tab=repositories" target="_blank" rel="noopener">github.com/{{ handle }}</a>.</p>
+          <h2 class="section-title" data-i18n="projects.title">Automation in practice</h2>
+          <p class="section-note"><span data-i18n="projects.notePrefix">More tools on </span><a href="https://github.com/{{ handle }}?tab=repositories" target="_blank" rel="noopener">github.com/{{ handle }}</a>.</p>
         </div>
       </div>
       <div class="project-surface veil-panel">
@@ -18,37 +18,56 @@
       </div>
 {% for group, repos in projects.items() %}      <div class="project-group" data-category="{{ group | replace(' & ', '-') | replace(' / ', '-') | replace(' ', '-') | lower }}">
       <h3 class="group-title" data-i18n="projects.group.{{ group | replace(' & ', '-') | replace(' / ', '-') | replace(' ', '-') | lower }}">{{ group }}</h3>
+{% set featured = repos | select("in", cases_by_project) | list %}
+{% if featured %}
+      <div{% if cases[0].project in featured %} id="case-studies"{% endif %} class="cards case-cards" tabindex="-1">
+{% for name in featured %}
+        <article class="card reveal">
+          <div class="card-head"><h4 class="card-name">{{ name }}</h4>{% if stars[name] %}<span class="card-star">★ {{ stars[name] }}</span>{% endif %}</div>
+          <p class="card-desc" data-i18n="projects.desc.{{ name }}">{{ descriptions[name] }}</p>
+          <div class="case-links">
+            <a class="case-link" href="#case-{{ name }}" data-i18n="projects.readCase">Read case study</a>
+            <a class="card-link" href="https://github.com/{{ handle }}/{{ name }}" target="_blank" rel="noopener" data-i18n="projects.viewRepository">View repository ↗</a>
+          </div>
+        </article>
+{% endfor %}
+      </div>
+{% endif %}
+{% for name in featured %}{% set case = cases_by_project[name] %}      <div class="case-study" id="case-{{ name }}" role="region" tabindex="-1" aria-labelledby="title-{{ name }}">
+        <div class="case-head">
+          <span class="case-tag" data-i18n="projects.case.tag">Case study</span>
+          <h4 class="case-name" id="title-{{ name }}">{{ name }}</h4>
+        </div>
+        <figure class="case-workflow">
+          <img class="case-figure" src="{{ case.image.src }}?v=workflow-1" width="{{ case.image.width }}" height="{{ case.image.height }}" alt="{{ case.image_alt }}" data-i18n-attr="alt:projects.case.{{ name }}.imageAlt" loading="lazy" decoding="async">
+          <ol class="case-steps">
+{% for step in case.steps %}
+            <li data-i18n="projects.case.{{ name }}.step{{ loop.index }}">{{ step }}</li>
+{% endfor %}
+          </ol>
+        </figure>
+        <button class="diagram-open" type="button" aria-haspopup="dialog" data-i18n="projects.case.fullSizeDiagram" hidden>Expand workflow</button>
+        <dl class="case-grid">
+          <div><dt data-i18n="projects.case.taskLabel">The task</dt><dd data-i18n="projects.case.{{ name }}.task">{{ case.task }}</dd></div>
+          <div><dt data-i18n="projects.case.builtLabel">What was built</dt><dd data-i18n="projects.case.{{ name }}.built">{{ case.built }}</dd></div>
+          <div><dt data-i18n="projects.case.resultLabel">Result</dt><dd data-i18n="projects.case.{{ name }}.result">{{ case.result }}</dd></div>
+        </dl>
+        <p class="case-role"><span data-i18n="projects.case.roleLabel">My role</span> <span data-i18n="projects.case.{{ name }}.role">{{ case.role }}</span></p>
+        <div class="case-links">
+          <a class="case-link case-link-demo" href="{{ case.demo_url }}" target="_blank" rel="noopener" data-i18n="{{ case.demo_link_key }}">{{ case.link_label }}</a>
+          <a class="case-link" href="https://github.com/{{ handle }}/{{ name }}" target="_blank" rel="noopener" data-i18n="projects.viewRepository">View repository ↗</a>
+        </div>
+      </div>
+{% endfor %}
       <div class="cards project-cards">
-{% for name in repos %}        <a class="card reveal" href="https://github.com/{{ handle }}/{{ name }}" target="_blank" rel="noopener">
+{% for name in repos if name not in cases_by_project %}
+        <a class="card reveal" href="https://github.com/{{ handle }}/{{ name }}" target="_blank" rel="noopener">
           <div class="card-head"><span class="card-name">{{ name }}</span>{% if stars[name] %}<span class="card-star">★ {{ stars[name] }}</span>{% endif %}</div>
           <p class="card-desc" data-i18n="projects.desc.{{ name }}">{{ descriptions[name] }}</p>
           <span class="card-link" data-i18n="projects.viewRepository">View repository ↗</span>
         </a>
-{% endfor %}      </div>
-{% for name in repos if cases_by_project[name] %}{% set case = cases_by_project[name] %}      <div class="case-study" id="case-{{ name }}">
-        <div class="case-head">
-          <span class="case-tag" data-i18n="projects.case.tag">Case study</span>
-          <strong class="case-name">{{ name }}</strong>
-        </div>
-        <img class="case-figure" src="{{ case.image.src }}" width="{{ case.image.width }}" height="{{ case.image.height }}" alt="{{ case.image_alt }}" data-i18n-attr="alt:projects.case.{{ name }}.imageAlt" loading="lazy" decoding="async">
-        <details class="case-diagram">
-          <summary id="case-{{ name }}-diagram-title" data-i18n="projects.case.fullSizeDiagram">Full-size diagram</summary>
-          <p class="case-diagram-hint" data-i18n="projects.case.diagramHint">Scroll horizontally to explore the diagram.</p>
-          <div class="case-diagram-viewport" tabindex="0" role="region" aria-labelledby="case-{{ name }}-diagram-title">
-            <img class="case-diagram-full" src="{{ case.image.src }}" width="{{ case.image.width }}" height="{{ case.image.height }}" alt="{{ case.image_alt }}" data-i18n-attr="alt:projects.case.{{ name }}.imageAlt" loading="lazy" decoding="async">
-          </div>
-        </details>
-        <dl class="case-grid">
-          <div><dt data-i18n="projects.case.taskLabel">The task</dt><dd data-i18n="projects.case.{{ name }}.task">{{ case.task }}</dd></div>
-          <div><dt data-i18n="projects.case.builtLabel">What was built</dt><dd data-i18n="projects.case.{{ name }}.built">{{ case.built }}</dd></div>
-          <div><dt data-i18n="projects.case.resultLabel">Verified result</dt><dd data-i18n="projects.case.{{ name }}.result">{{ case.result }}</dd></div>
-        </dl>
-        <p class="case-role"><span data-i18n="projects.case.roleLabel">Role</span> <span data-i18n="projects.case.{{ name }}.role">{{ case.role }}</span></p>
-        <div class="case-links">
-          <a class="case-link case-link-demo" href="{{ case.demo_url }}" target="_blank" rel="noopener" data-i18n="{{ case.demo_link_key }}">Try it ↗</a>
-          <a class="case-link" href="https://github.com/{{ handle }}/{{ name }}" target="_blank" rel="noopener" data-i18n="projects.viewRepository">View repository ↗</a>
-        </div>
+{% endfor %}
       </div>
-{% endfor %}      </div>
+      </div>
 {% endfor %}      </div>
     </section>

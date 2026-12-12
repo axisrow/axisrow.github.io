@@ -62,11 +62,17 @@ class ContributionsRegistryTests(unittest.TestCase):
             if entry.get("merged"):
                 self.assertRegex(str(entry["merged_at"]), r"^\d{4}-\d{2}-\d{2}$")
 
-    def test_registry_renders_sorted_newest_first(self) -> None:
+    def test_registry_groups_by_repository_with_newest_pr_first(self) -> None:
         html = _marker_block(_index_html(), "CONTRIBUTIONS")
-        dates = re.findall(r'class="proof-all-date">(\d{4}-\d{2}-\d{2})<', html)
-        self.assertEqual(len(dates), html.count("<li>"))
-        self.assertEqual(dates, sorted(dates, reverse=True))
+        groups = contributions_registry(_load_cfg())["groups"]
+        panels = re.findall(r'<details class="proof-repo">(.*?)</details>', html, re.S)
+        self.assertEqual(len(panels), len(groups))
+        for panel, (repo, entries) in zip(panels, groups.items()):
+            self.assertIn(f"<summary><span>{repo}</span>", panel)
+            dates = re.findall(r'class="proof-all-date">(\d{4}-\d{2}-\d{2})<', panel)
+            self.assertEqual(len(dates), len(entries))
+            self.assertEqual(dates, sorted(dates, reverse=True))
+            self.assertIn(f'class="proof-count">{len(entries)}</span>', panel)
 
     def test_featured_is_a_subset_of_merged(self) -> None:
         registry = contributions_registry(_load_cfg())

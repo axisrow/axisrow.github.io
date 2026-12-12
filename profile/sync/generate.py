@@ -11,7 +11,7 @@ Env:
 
 Outputs (under --out-dir, defaulting to .build/profile):
   axisrow/README.md
-  site/projects.html
+  site/{projects,stars,contributions}.html
   site/stats.json
 """
 from __future__ import annotations
@@ -23,6 +23,7 @@ import re
 import sys
 from datetime import date
 from pathlib import Path
+from urllib.parse import quote
 
 # This script is invoked directly by the CI workflow (`python3 profile/sync/...`), which
 # puts its own directory on sys.path[0] instead of the repo root. Absolute
@@ -43,26 +44,13 @@ TEMPLATES = ROOT / "templates"
 DEFAULT_OUT = Path(".build/profile")
 
 
-def chart_data(history: dict, fork_stars: int = 0) -> dict:
-    """Prepare a compact, responsive SVG line-chart from daily cumulative data.
-
-    ``history["entries"]`` tracks only original (non-fork) repositories —
-    GitHub's stargazer-events API has no reliable per-day signal for fork
-    stars, so they can't be plotted as their own history (see
-    stars_history.py's "Original axisrow repositories; forks excluded"
-    scope). The page's copy next to the chart nonetheless claims "all
-    repositories" and its stats/current-total swatch shows stats_earned
-    (original + fork stars) — so ``fork_stars`` is added as a constant
-    offset to every plotted point, making the line's endpoint equal
-    stats_earned and match what the visible/accessible chart text asserts.
-    It does not imply the offset accrued gradually; it has always been
-    "current" fork stars, added uniformly across the whole series.
-    """
+def chart_data(history: dict) -> dict:
+    """Plot recorded non-fork star gains without adding today's fork count."""
     entries = history["entries"]
     width, height = 960, 340
     left, right, top, bottom = 54, 24, 22, 42
     plot_width, plot_height = width - left - right, height - top - bottom
-    totals = [entry["total"] + fork_stars for entry in entries]
+    totals = [entry["total"] for entry in entries]
     maximum = max(totals)
     ceiling = max(10, ((maximum + 9) // 10) * 10)
 
@@ -106,25 +94,38 @@ def chart_data(history: dict, fork_stars: int = 0) -> dict:
     }
 
 
-def get_stars(handle: str, repos: list[str]) -> dict[str, int]:
-    """Return {repo_name: star_count} via the GitHub REST API.
+def public_snapshot(handle: str, selected: list[str]) -> dict:
+    """Use one complete public inventory for the hero, cards and profile README."""
+    repos = github.paged(f"users/{quote(handle, safe='')}/repos?type=owner")
+    counts = {}
+    originals = set()
+    for repo in repos:
+        if repo["private"] or repo["owner"]["login"].casefold() != handle.casefold():
+            continue
+        name, stars = repo["name"], repo["stargazers_count"]
+        if type(stars) is not int or stars < 0 or type(repo["fork"]) is not bool:
+            raise ValueError(f"Invalid repository metadata for {name}")
+        counts[name] = stars
+        if stars and not repo["fork"]:
+            originals.add(name)
+    if not counts:
+        raise ValueError("Empty public repository inventory")
+    return {
+        "stars_earned": sum(counts.values()),
+        "starred_projects": len(originals),
+        "project_stars": {name: counts.get(name, 0) for name in selected},
+    }
 
-    Any network or HTTP failure for a single repo degrades to ``0`` with a
-    WARNING on stderr, so one unreachable repo never aborts the whole render.
-    Requests use the shared client's default 30s timeout (previously 15s when
-    this owned its own urllib call).
-    """
-    stars: dict[str, int] = {}
-    for name in repos:
-        path = f"repos/{handle}/{name}"
-        try:
-            data, _ = github.api_get(path)
-            stars[name] = int(data.get("stargazers_count", 0) if isinstance(data, dict) else 0)
-            print(f"  {name}: {stars[name]}★", file=sys.stderr)
-        except Exception as e:
-            print(f"  WARNING: {name}: could not fetch stars ({e})", file=sys.stderr)
-            stars[name] = 0
-    return stars
+
+def refresh_snapshot(cfg: dict, handle: str) -> bool:
+    selected = [name for group in cfg["projects"].values() for name in group]
+    try:
+        snapshot = public_snapshot(handle, selected)
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError) as error:
+        print(f"WARNING: keeping previous public star snapshot ({error})", file=sys.stderr)
+        return False
+    cfg["stats"].update(snapshot)
+    return True
 
 
 def get_contribution_stars(repos: list[str]) -> dict[str, int]:
@@ -194,31 +195,43 @@ def contributions_registry(cfg: dict) -> dict:
     # The registry reads as a changelog: newest merge first.
     merged.sort(key=lambda entry: entry["merged_at"], reverse=True)
     featured = [entry for entry in merged if entry.get("featured")]
+    groups = {}
+    for entry in merged:
+        groups.setdefault(entry["repo"], []).append(entry)
     return {
+        "groups": groups,
         "merged": merged,
         "featured": featured,
         "merged_count": len(merged),
     }
 
 
-def load_history(cfg: dict) -> dict | None:
-    """Load stars-history.json, attach chart data, and recompute stars_earned."""
-    history_path = ROOT.parent / "data" / "stars-history.json"
-    if not history_path.exists():
+def load_history() -> dict | None:
+    """The historical series and current public counters have different scopes."""
+    path = ROOT.parent / "data" / "stars-history.json"
+    if not path.exists():
         return None
-    history = json.loads(history_path.read_text())
-    fork_stars = int(cfg["stats"]["fork_stars"])
-    cfg["stats"] = dict(cfg["stats"])
-    cfg["stats"]["stars_earned"] = history["entries"][-1]["total"] + fork_stars
-    return {**history, "chart": chart_data(history, fork_stars)}
+    history = json.loads(path.read_text())
+    return {**history, "chart": chart_data(history)}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--update-snapshot", action="store_true", help="Save current public counts for offline builds")
+    mode.add_argument("--offline", action="store_true", help="Use the last successful sync without contacting GitHub")
     args = parser.parse_args()
-    cfg = json.loads((ROOT.parent / "projects.json").read_text())
+    profile = ROOT.parent / "projects.json"
+    cfg = json.loads(profile.read_text())
     handle = os.environ.get("HANDLE") or str(cfg["handle"])
+
+    if args.update_snapshot and handle != cfg["handle"]:
+        parser.error("Cannot persist statistics for a different handle")
+    if not args.offline:
+        refreshed = refresh_snapshot(cfg, handle)
+        if refreshed and args.update_snapshot:
+            profile.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n")
 
     cfg["cases_by_project"] = {c["project"]: c for c in cfg.get("cases", [])}
 
@@ -228,14 +241,12 @@ def main() -> int:
     cfg["stats"] = dict(cfg["stats"], merged_upstream_prs=registry["merged_count"])
     cfg["contributions_registry"] = registry
 
-    all_repos = [r for group in cfg["projects"].values() for r in group]
-    print(f"Fetching live star counts for {len(all_repos)} repos…", file=sys.stderr)
-    cfg["stars"] = get_stars(handle, all_repos)  # consumed by templates
+    cfg["stars"] = cfg["stats"]["project_stars"]
     contribution_repos = [str(c["repo"]) for c in registry["featured"]]
-    cfg["contribution_stars"] = get_contribution_stars(contribution_repos)
-    cfg["stats"] = dict(cfg["stats"], contribution_stars=cfg["contribution_stars"])
+    if not args.offline:
+        cfg["stats"]["contribution_stars"] = get_contribution_stars(contribution_repos)
 
-    history = load_history(cfg)
+    history = load_history()
     if history is not None:
         cfg["star_history"] = history
 

@@ -1,6 +1,6 @@
 """Shared GitHub REST client used by the sync tools.
 
-Both ``generate.get_stars`` and ``stars_history.api_get`` used to carry their
+Both ``generate.public_snapshot`` and ``stars_history.api_get`` used to carry their
 own copy of the same request plumbing (headers, ``GH_TOKEN`` auth, JSON
 parsing) with *diverging* error handling. This module is the single source of
 truth for that network step.
