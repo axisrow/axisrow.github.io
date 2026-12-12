@@ -115,8 +115,7 @@ class ChartDataTests(unittest.TestCase):
 
     def test_series_exposes_one_total_per_entry_for_the_adaptive_layout(self) -> None:
         # data-series feeds main.js's ResizeObserver re-layout (labels >=12
-        # CSS px on phones); it must carry exactly the plotted totals, fork
-        # offset included, so the client line matches the static one.
+        # CSS px on phones). Only the original-repository totals belong here.
         entries = [
             {"date": "2026-03-01", "gained": 0, "total": 0},
             {"date": "2026-03-02", "gained": 5, "total": 5},
@@ -125,111 +124,53 @@ class ChartDataTests(unittest.TestCase):
         self.assertEqual(
             chart_data(self._history(entries))["series"].split(), ["0", "5", "8"]
         )
-        offset = chart_data(self._history(entries), fork_stars=5)["series"].split()
-        self.assertEqual(offset, ["5", "10", "13"])
 
-    def test_fork_stars_offsets_every_plotted_point_and_the_endpoint(self) -> None:
-        # fork_stars has no daily history of its own (GitHub gives no reliable
-        # per-day signal for fork stargazers), so it's added as a constant
-        # offset to every entry's total — the chart's endpoint (latest_total)
-        # must equal stats_earned (original total + fork_stars), matching the
-        # "all repositories" copy rendered next to the chart.
-        entries = [
-            {"date": "2026-03-01", "gained": 0, "total": 0},
-            {"date": "2026-03-02", "gained": 7, "total": 7},
+
+class PublicSnapshotTests(unittest.TestCase):
+    def repo(self, name, stars, *, fork=False, private=False, owner="AxisRow"):
+        return {"name": name, "stargazers_count": stars, "fork": fork,
+                "owner": {"login": owner}, "private": private}
+
+    def test_current_public_inventory_includes_fork_stars_but_only_counts_originals(self):
+        repos = [
+            self.repo("selected", 3), self.repo("empty", 0),
+            self.repo("other", 7), self.repo("fork", 5, fork=True),
+            self.repo("private", 10, private=True), self.repo("team", 40, owner="other"),
         ]
-        chart = chart_data(self._history(entries), fork_stars=5)
-        self.assertEqual(chart["latest_total"], 12)
-        self.assertEqual(len(chart["points"].split()), 2)
-        # A fix that only patched the endpoint (e.g. adding fork_stars to
-        # latest_total alone, without threading it through every plotted
-        # point) would leave ceiling/scale computed off the un-offset totals
-        # and the first point's y unaffected. With the offset applied to
-        # every entry, ceiling must be sized off the offset maximum (12 → 20,
-        # not 7 → 10) and the first point (total 0 + 5 = 5) must sit above
-        # the axis baseline (y < the y of an unoffset 0).
-        no_offset_chart = chart_data(self._history(entries))
-        self.assertEqual(chart["ticks"][-1]["value"], 20)
-        self.assertEqual(no_offset_chart["ticks"][-1]["value"], 10)
-        first_point_y = float(chart["points"].split()[0].split(",")[1])
-        baseline_y = float(chart["ticks"][0]["y"])  # y for value=0 on this chart's scale
-        self.assertLess(first_point_y, baseline_y)
+        with mock.patch.object(generate.github, "paged", return_value=repos) as pages:
+            snapshot = generate.public_snapshot("axisrow", ["selected", "fork", "empty"])
+        pages.assert_called_once_with("users/axisrow/repos?type=owner")
+        self.assertEqual(snapshot, {
+            "stars_earned": 15, "starred_projects": 2,
+            "project_stars": {"selected": 3, "fork": 5, "empty": 0},
+        })
 
-    def test_zero_fork_stars_is_the_default_and_matches_prior_behavior(self) -> None:
-        entries = [{"date": "2026-03-01", "gained": 0, "total": 9}]
-        with_default = chart_data(self._history(entries))
-        with_explicit_zero = chart_data(self._history(entries), fork_stars=0)
-        self.assertEqual(with_default, with_explicit_zero)
-        self.assertEqual(with_default["latest_total"], 9)
+    def test_incomplete_inventory_does_not_replace_last_successful_snapshot(self):
+        for bad in [[], [self.repo("a", 2), {}], [self.repo("a", -1)], [self.repo("a", True)], OSError("offline")]:
+            with self.subTest(bad=bad), mock.patch.object(generate.github, "paged", side_effect=[bad]):
+                cfg = {"projects": {"A": ["a"]}, "stats": {"stars_earned": 9, "starred_projects": 1}}
+                self.assertFalse(generate.refresh_snapshot(cfg, "axisrow"))
+                self.assertEqual(cfg["stats"], {"stars_earned": 9, "starred_projects": 1})
+
+    def test_removing_stars_updates_snapshot_independently_of_history(self):
+        cfg = {"projects": {"A": ["a"]}, "stats": {"stars_earned": 9, "starred_projects": 1}}
+        with mock.patch.object(generate.github, "paged", return_value=[self.repo("a", 0)]):
+            self.assertTrue(generate.refresh_snapshot(cfg, "axisrow"))
+        self.assertEqual(cfg["stats"]["stars_earned"], 0)
+        self.assertEqual(cfg["stats"]["starred_projects"], 0)
 
 
 class LoadHistoryTests(unittest.TestCase):
-    """load_history resolves its file as ROOT.parent/data/stars-history.json,
-    where ROOT is the sync/ dir. Mirror that layout under a temp dir so the
-    patched ROOT.parent points exactly at the dir holding data/."""
-
-    def _history(self, entries: list[dict]) -> dict:
-        return {
-            "scope": "test",
-            "start_date": "2026-03-01",
-            "opening_balance": 0,
-            "entries": entries,
-        }
-
-    def _cfg(self) -> dict:
-        return {"stats": {"fork_stars": 5, "stars_earned": 0}}
-
-    def test_returns_none_and_leaves_stats_when_history_missing(self) -> None:
-        with TemporaryDirectory() as tmp:
-            # ROOT = tmp/sync → ROOT.parent = tmp, no data/ there → None.
-            fake_root = Path(tmp) / "sync"
-            fake_root.mkdir()
-            with mock.patch.object(generate, "ROOT", fake_root):
-                cfg = self._cfg()
-                result = load_history(cfg)
-        self.assertIsNone(result)
-        self.assertEqual(cfg["stats"]["stars_earned"], 0)
-
-    def test_recomputes_stars_earned_from_last_entry_plus_fork_stars(self) -> None:
-        entries = [{"date": "2026-03-01", "gained": 0, "total": 99}]
-        history = self._history(entries)
-        with TemporaryDirectory() as tmp:
-            # data/ lives under ROOT.parent (= tmp).
+    def test_current_fork_count_is_not_applied_to_the_historical_series(self):
+        with TemporaryDirectory() as tmp, mock.patch.object(generate, "ROOT", Path(tmp) / "sync"):
+            self.assertIsNone(load_history())
             data_dir = Path(tmp) / "data"
             data_dir.mkdir()
-            (data_dir / "stars-history.json").write_text(json.dumps(history))
-            fake_root = Path(tmp) / "sync"
-            fake_root.mkdir()
-            cfg = self._cfg()
-            with mock.patch.object(generate, "ROOT", fake_root):
-                result = load_history(cfg)
-        # 99 (last total) + 5 (fork_stars) = 104.
-        self.assertEqual(cfg["stats"]["stars_earned"], 104)
-        assert result is not None
-        self.assertIn("chart", result)
-        self.assertEqual(result["entries"], entries)
-        # The chart's own endpoint must match stats_earned — the page's copy
-        # next to the chart claims "all repositories", so the plotted line
-        # has to end where that number says it ends, not at the
-        # forks-excluded raw entry total.
-        self.assertEqual(result["chart"]["latest_total"], 104)
-
-    def test_does_not_mutate_caller_stats_dict(self) -> None:
-        entries = [{"date": "2026-03-01", "gained": 0, "total": 50}]
-        history = self._history(entries)
-        with TemporaryDirectory() as tmp:
-            data_dir = Path(tmp) / "data"
-            data_dir.mkdir()
-            (data_dir / "stars-history.json").write_text(json.dumps(history))
-            fake_root = Path(tmp) / "sync"
-            fake_root.mkdir()
-            cfg = self._cfg()
-            original_stats_id = id(cfg["stats"])
-            with mock.patch.object(generate, "ROOT", fake_root):
-                load_history(cfg)
-        # stats is replaced with a copy, so the caller's original dict is intact
-        # by identity (a defensive copy, matching the pre-refactor behavior).
-        self.assertNotEqual(id(cfg["stats"]), original_stats_id)
+            entries = [{"date": "2026-03-01", "gained": 0, "total": 99}]
+            (data_dir / "stars-history.json").write_text(json.dumps({"entries": entries}))
+            history = load_history()
+            self.assertEqual(history["entries"], entries)
+            self.assertEqual(history["chart"]["latest_total"], 99)
 
 
 if __name__ == "__main__":

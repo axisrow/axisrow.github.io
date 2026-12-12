@@ -13,7 +13,7 @@ profile/projects.json ──▶ profile/sync/generate.py ──▶ .build/profil
                                    └─────────────────▶ .build/profile/site/*.html
 ```
 
-- Edit `profile/projects.json` (descriptions, grouping, contributions, stats)
+- Edit `profile/projects.json` (descriptions, cases, grouping and contributions)
   and commit to `main`.
 - Root GitHub Actions workflows run checks on pull requests and publish from
   `main`, daily, or on manual dispatch.
@@ -22,7 +22,7 @@ profile/projects.json ──▶ profile/sync/generate.py ──▶ .build/profil
   pulls live star counts, renders the Pages artifact, and cross-pushes only the
   generated README to `axisrow/axisrow` as `axisrow-ci[bot]`.
 - Portfolio fragments are replaced only inside the stable
-  `PROFILE:PROJECTS` and `PROFILE:STARS` marker blocks. The sync never patches
+  `PROFILE:PROJECTS`, `PROFILE:STARS` and `PROFILE:CONTRIBUTIONS` marker blocks. The sync never patches
   the site's JavaScript or unrelated presentation markup.
 
 ## Edit content
@@ -46,14 +46,24 @@ python3 profile/sync/build_pages.py
   never expires; `pat` mints a fresh 1h token from it on every run.
 - `PAT_APP_ID` — `4278593` (the App ID; not secret).
 
-## Honest numbers
+## Public counters and history
 
-`projects.json` tracks a fixed set of repos (the starred ones). New repos are not
-added automatically — only the ones listed. Per-repo star counts are pulled live
-from the GitHub API on each run; `stars_earned` is a verified snapshot, and
-`merged_upstream_prs` is derived from the contributions registry, which the daily
-sync extends by itself — discover_contributions.py appends newly merged upstream
-PRs. The site also keeps a daily star
-history from 2026-03-01: it uses an opening balance plus dated GitHub star
-events so the restored series ends at 99 original-repository stars (104 total
-minus 5 fork stars).
+The daily publish runs `python3 profile/sync/generate.py --update-snapshot`.
+It saves the current public counts in `projects.json` for subsequent offline
+renders. Run `python3 profile/sync/generate.py --offline` to reproduce that
+snapshot without contacting GitHub. The normal generator reads live counts
+without changing tracked files.
+
+- `stars_earned` sums current stars on all public repositories owned by the
+  profile, including forks. `starred_projects` counts original public
+  repositories with at least one star. The cards are a curated selection.
+- If the public inventory cannot be read, the generator keeps the last
+  complete snapshot, including the counts on the cards.
+- The chart uses `data/stars-history.json`. It tracks recorded gains on
+  original repositories and keeps them when a star is later removed.
+  `star_history_initial_total` is the historical baseline for reconstruction.
+  Changes to today's fork count never shift earlier points.
+- `merged_upstream_prs` counts the verified entries in the contributions
+  registry. `discover_contributions.py` adds new merged PRs. Mark an entry
+  with `link_unavailable` if its public URL disappears so the registry
+  retains the contribution without rendering a broken link.

@@ -6,12 +6,24 @@
   "email": "axisrow@gmail.com",
   "telegram": "https://t.me/prog_ai?direct",
   "stats": {
-    "stars_earned": 104,
-    "fork_stars": 5,
     "star_history_start": "2026-03-01",
-    "starred_projects": 16,
-    "_note": "stars_earned includes 5 stars on forks; the daily history (stars-history.json) tracks only original-repository events (GitHub has no reliable per-day fork-star signal), so the rendered chart adds fork_stars as a constant offset to every point — the line's endpoint always equals stars_earned, matching the 'all repositories' copy next to it",
-    "_merged_upstream_prs_source": "derived at render time from the merged entries of the contributions registry"
+    "star_history_initial_total": 99,
+    "stars_earned": 161,
+    "starred_projects": 23,
+    "project_stars": {
+      "tg_content_factory": 43,
+      "yandex-direct-mcp-plugin": 14,
+      "hhru": 35,
+      "direct-cli": 6,
+      "claude_code_gmail_plugin": 3,
+      "gemini-webapi-mcp": 2,
+      "claude-code-cycle-review-skill": 7,
+      "clihost": 5,
+      "zai-codex-helper": 3,
+      "ccusage-dashboard": 3,
+      "llm_benchmark": 3
+    },
+    "_note": "Cached public counts refreshed by generate.py --update-snapshot. Stars include forks. Starred projects exclude forks. The original-repository history has an independent baseline."
   },
   "contributions_note": "Full registry of merged upstream PRs (key: repo + pr_number). Maintained automatically: the daily sync runs discover_contributions.py, which appends merged PRs authored by the handle (GitHub search 'type:pr author:axisrow is:merged -user:axisrow', every candidate re-confirmed against the PR endpoint). Co-authored PRs whose commits carry a Co-authored-by trailer but are authored by someone else are invisible to that search and stay hand-maintained (ccusage/ccusage#1675). role distinguishes author from coauthor; featured marks the proof rows shown on the site. merged_at is the PR's GitHub merge date (YYYY-MM-DD) — the registry renders sorted by it, newest first. stats.merged_upstream_prs is derived from these entries at render time (see generate.py) — never edit it by hand.",
   "contributions": [
@@ -23,7 +35,7 @@
       "merged_at": "2026-08-13",
       "role": "author",
       "featured": true,
-      "desc": "Feature and documentation contributions to Peter Steinberger's desktop utility"
+      "desc": "Fixed unnecessary sign-in prompts during background Ollama refreshes"
     },
     {
       "repo": "ranaroussi/yfinance",
@@ -42,11 +54,12 @@
       "merged": true,
       "merged_at": "2026-03-01",
       "role": "author",
-      "featured": true,
-      "desc": "`CmdCommand` for Unix-friendly automation + serialization fix"
+      "featured": false,
+      "desc": "`CmdCommand` for Unix-friendly automation + serialization fix",
+      "link_unavailable": true
     },
     {
-      "repo": "Untrivial-ai/agent-orchestrator",
+      "repo": "OrchestratorInc/agent-orchestrator",
       "pr_number": 2357,
       "title": "fix(send): submit multiline prompts + never nudge a session paused on a permission dialog",
       "merged": true,
@@ -85,7 +98,7 @@
       "featured": false
     },
     {
-      "repo": "Untrivial-ai/agent-orchestrator",
+      "repo": "OrchestratorInc/agent-orchestrator",
       "pr_number": 2683,
       "title": "test(cli): stabilize native e2e daemon shutdown",
       "merged": true,
@@ -94,7 +107,7 @@
       "featured": false
     },
     {
-      "repo": "Untrivial-ai/agent-orchestrator",
+      "repo": "OrchestratorInc/agent-orchestrator",
       "pr_number": 2684,
       "title": "fix(import): surface legacy config parse errors instead of \"no data\"",
       "merged": true,
@@ -103,7 +116,7 @@
       "featured": false
     },
     {
-      "repo": "Untrivial-ai/agent-orchestrator",
+      "repo": "OrchestratorInc/agent-orchestrator",
       "pr_number": 2690,
       "title": "fix(daemon): nil tracker interface when GitHub token absent (spawn --issue panic)",
       "merged": true,
@@ -112,7 +125,7 @@
       "featured": false
     },
     {
-      "repo": "Untrivial-ai/agent-orchestrator",
+      "repo": "OrchestratorInc/agent-orchestrator",
       "pr_number": 2847,
       "title": "feat(desktop): AO_KEEP_DAEMON to keep the daemon alive after the app closes (#2230)",
       "merged": true,
@@ -121,7 +134,7 @@
       "featured": false
     },
     {
-      "repo": "Untrivial-ai/agent-orchestrator",
+      "repo": "OrchestratorInc/agent-orchestrator",
       "pr_number": 3896,
       "title": "fix(desktop): preserve Intel Node JIT entitlement",
       "merged": true,
@@ -130,7 +143,7 @@
       "featured": false
     },
     {
-      "repo": "Untrivial-ai/agent-orchestrator",
+      "repo": "OrchestratorInc/agent-orchestrator",
       "pr_number": 3900,
       "title": "fix(sessions): store activity timestamps in UTC so SQL comparisons hold",
       "merged": true,
@@ -139,7 +152,7 @@
       "featured": false
     },
     {
-      "repo": "Untrivial-ai/agent-orchestrator",
+      "repo": "OrchestratorInc/agent-orchestrator",
       "pr_number": 3902,
       "title": "fix(restore): fall back to a fresh launch when the native conversation is gone",
       "merged": true,
@@ -148,7 +161,7 @@
       "featured": false
     },
     {
-      "repo": "Untrivial-ai/agent-orchestrator",
+      "repo": "OrchestratorInc/agent-orchestrator",
       "pr_number": 3915,
       "title": "fix(desktop): label the default reviewer with its display name",
       "merged": true,
@@ -490,7 +503,7 @@
       "featured": false
     },
     {
-      "repo": "Untrivial-ai/agent-orchestrator",
+      "repo": "OrchestratorInc/agent-orchestrator",
       "pr_number": 4028,
       "title": "feat(cli): enrich session list status",
       "merged": true,
@@ -499,7 +512,7 @@
       "featured": false
     },
     {
-      "repo": "Untrivial-ai/agent-orchestrator",
+      "repo": "OrchestratorInc/agent-orchestrator",
       "pr_number": 4859,
       "title": "fix(tmux): classify an absent socket file as conclusive server absence",
       "merged": true,
@@ -508,7 +521,7 @@
       "featured": false
     },
     {
-      "repo": "Untrivial-ai/agent-orchestrator",
+      "repo": "OrchestratorInc/agent-orchestrator",
       "pr_number": 3905,
       "title": "fix(scm): make PR attribution strict and stable",
       "merged": true,
@@ -517,7 +530,7 @@
       "featured": false
     },
     {
-      "repo": "Untrivial-ai/agent-orchestrator",
+      "repo": "OrchestratorInc/agent-orchestrator",
       "pr_number": 5486,
       "title": "fix(session): stop provider chrome and never-messaged Chat from failing interface switches",
       "merged": true,
@@ -526,7 +539,7 @@
       "featured": false
     },
     {
-      "repo": "Untrivial-ai/agent-orchestrator",
+      "repo": "OrchestratorInc/agent-orchestrator",
       "pr_number": 4711,
       "title": "fix(frontend): prevent switch-agent dialog auto-dismiss race with dropdown menu",
       "merged": true,
@@ -535,7 +548,7 @@
       "featured": false
     },
     {
-      "repo": "Untrivial-ai/agent-orchestrator",
+      "repo": "OrchestratorInc/agent-orchestrator",
       "pr_number": 5789,
       "title": "feat(terminal): copy on select, and keep wrapped lines joined when copying",
       "merged": true,
@@ -544,7 +557,7 @@
       "featured": false
     },
     {
-      "repo": "Untrivial-ai/agent-orchestrator",
+      "repo": "OrchestratorInc/agent-orchestrator",
       "pr_number": 5749,
       "title": "fix(usage): ingest resume continuation transcripts missing a hook",
       "merged": true,
@@ -553,7 +566,7 @@
       "featured": false
     },
     {
-      "repo": "Untrivial-ai/agent-orchestrator",
+      "repo": "OrchestratorInc/agent-orchestrator",
       "pr_number": 4438,
       "title": "chore(desktop): de-duplicate the bundled tmux version literal",
       "merged": true,
@@ -1009,7 +1022,8 @@
       "merged": true,
       "merged_at": "2026-10-22",
       "role": "author",
-      "featured": false
+      "featured": true,
+      "desc": "Cut the cold build from 75 to 43 seconds on an Apple M5 by removing unused dependencies"
     },
     {
       "repo": "OrchestratorInc/agent-orchestrator",
@@ -2077,8 +2091,8 @@
   "projects": {
     "Integrations": [
       "tg_content_factory",
-      "hhru",
       "yandex-direct-mcp-plugin",
+      "hhru",
       "direct-cli",
       "claude_code_gmail_plugin",
       "gemini-webapi-mcp"
@@ -2096,45 +2110,57 @@
   "cases": [
     {
       "project": "tg_content_factory",
-      "task": "Keeping track of hundreds of Telegram channels and chats by hand does not scale: messages scroll away, built-in search is limited, and there is no way to watch keywords across accounts.",
-      "built": "A self-hosted monitoring pipeline: multi-account collector with flood-wait rotation, SQLite (FTS5) message store, three search modes (local full-text, direct Telegram API, LLM agent), keyword alerts with bot notifications, anti-spam filters and a FastAPI web dashboard.",
-      "result": "Published on PyPI as tg-agent and shipped via tagged GitHub Releases (latest v0.2.3). Verifiable end-to-end scenario: pip install tg-agent, then python -m src.main serve brings up the dashboard on http://localhost:8080. No usage metrics are claimed.",
-      "role": "Sole author — architecture, Telegram client layer, storage, dashboard.",
-      "image_alt": "Architecture diagram of tg_content_factory: Telegram sources feed a collector that stores messages in SQLite, surfaced through three search modes, keyword alerts and a FastAPI dashboard (diagram, not a screenshot).",
+      "task": "Find mentions of a product across multiple Telegram channels without scrolling through each chat.",
+      "built": "I built a Python CLI that collects messages into SQLite, indexes text with FTS5 and supports multiple accounts.",
+      "result": "One query searches the collected history. The same command works in a terminal or as part of an agent workflow.",
+      "role": "Designed the storage model, Telegram integration and CLI.",
+      "image_alt": "Example tg-agent commands to collect a channel and search for Python in its history.",
       "demo_url": "https://pypi.org/project/tg-agent/",
-      "demo_link_key": "projects.case.tryIt",
+      "demo_link_key": "projects.case.package",
       "image": {
         "src": "assets/cases/tg-content-factory-pipeline.svg",
-        "width": 960,
-        "height": 360
-      }
+        "width": 480,
+        "height": 180
+      },
+      "steps": [
+        "Select channels",
+        "Collect and index messages",
+        "Search the local archive"
+      ],
+      "link_label": "Install from PyPI ↗"
     },
     {
       "project": "yandex-direct-mcp-plugin",
-      "task": "Routine Yandex.Direct campaign work means clicking through a slow web interface; an LLM agent can only help if the whole API is exposed to it as a structured, reliable tool surface.",
-      "built": "A Claude Code plugin wrapping the Yandex.Direct API as 147 MCP tools — campaigns, ads, bids and budgets, keywords, reports, finance — with OAuth login through the browser, an ad-copywriting skill and a plugin-marketplace distribution channel.",
-      "result": "Installable from a public Claude Code plugin marketplace: /plugin marketplace add etopro/plugin-marketplace, then /plugin install yandex-direct@plugin-marketplace. Tagged releases up to v0.3.3; the full tool list is documented in docs/TOOLS.md in the repository.",
-      "role": "Sole author — MCP server, tool surface, OAuth flow, skills.",
-      "image_alt": "Architecture diagram of yandex-direct-mcp-plugin: a Claude Code session drives the plugin, which exposes 147 MCP tools over the Yandex Direct API and installs from a plugin marketplace (diagram, not a screenshot).",
-      "demo_url": "https://github.com/etopro/plugin-marketplace",
-      "demo_link_key": "projects.case.tryIt",
+      "task": "Check weekly ad spend across campaigns without opening each one in Yandex Direct.",
+      "built": "I built an MCP server that connects Claude Code to Yandex Direct via OAuth and exposes campaigns, budgets and reports.",
+      "result": "An analyst can request a date range in chat and compare campaign costs using data returned by the API.",
+      "role": "Designed the tool interface, OAuth flow and plugin packaging.",
+      "image_alt": "MCP calls for campaign data and report documentation.",
+      "demo_url": "https://github.com/axisrow/yandex-direct-mcp-plugin/blob/main/docs/TOOLS.md",
+      "demo_link_key": "projects.case.catalog",
       "image": {
         "src": "assets/cases/yandex-direct-mcp-diagram.svg",
-        "width": 960,
-        "height": 360
-      }
+        "width": 480,
+        "height": 180
+      },
+      "steps": [
+        "Ask about weekly spend",
+        "Request a campaign report",
+        "Compare costs in chat"
+      ],
+      "link_label": "Tool reference ↗"
     }
   ],
   "descriptions": {
-    "tg_content_factory": "Content-factory pipeline for Telegram — flagship project.",
-    "yandex-direct-mcp-plugin": "Claude Code plugin for Yandex.Direct — MCP server + skills + OAuth.",
+    "tg_content_factory": "Collect Telegram messages and search across channels from the command line.",
+    "yandex-direct-mcp-plugin": "Ask Claude Code for a Yandex Direct campaign report in plain language.",
     "direct-cli": "CLI for Yandex.Direct.",
     "hhru": "Job-search automation for hh.ru — vacancies, responses, and resume boosting via Playwright.",
-    "gemini-webapi-mcp": "MCP server for Google Gemini — image generation, editing, and chat via browser cookies, no API keys.",
+    "gemini-webapi-mcp": "Fork of AndyShaman’s Gemini MCP server for chat and image generation.",
     "clihost": "Self-hosting / proxy CLI, security-hardened.",
     "claude-code-cycle-review-skill": "Automated PR review cycle for Claude Code.",
     "claude_code_gmail_plugin": "Gmail plugin for Claude Code.",
-    "zai-codex-helper": "CLI to switch Codex between Z.ai and OpenAI (archived).",
+    "zai-codex-helper": "Switch Codex between Z.ai and OpenAI from the terminal.",
     "ccusage-dashboard": "Hourly cost dashboard for Claude Code and Codex usage.",
     "llm_benchmark": "LLM benchmark harness."
   }

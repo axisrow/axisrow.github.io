@@ -29,6 +29,7 @@ test('page keeps the approved proof-first section order and sync markers', async
 test('content surfaces share one spacing and radius system', async () => {
   const css = await source('styles.css');
   for (const token of [
+    '--page-gutter: 24px',
     '--panel-space: clamp(24px, 4vw, 48px)',
     '--card-space: 24px',
     '--row-space: 16px',
@@ -42,17 +43,31 @@ test('content surfaces share one spacing and radius system', async () => {
   assert.match(css, /\.projects-field\s*\{[^}]*display:\s*flex[^}]*padding:/s);
   assert.match(css, /\.projects-field-copy \.section-title\s*\{[^}]*font-size:\s*clamp\(42px,\s*5vw,\s*64px\)/s);
   assert.match(css, /@media \(max-width: 800px\)\s*\{\s*:root\s*\{[^}]*--panel-space:\s*24px/s);
-  assert.match(css, /@media \(max-width: 800px\)\s*\{\s*:root\s*\{[^}]*--effect-field-gutter:\s*24px/s);
+  assert.match(css, /@media \(max-width: 480px\)\s*\{\s*:root\s*\{[^}]*--page-gutter:\s*16px/s);
+  assert.match(css, /\.section\s*\{[^}]*width:\s*min\(calc\(100% - 2 \* var\(--page-gutter\)\)/s);
+  assert.match(css, /\.stars-field \.stars-chart\s*\{[^}]*margin:\s*0 var\(--page-gutter\) var\(--page-gutter\)/s);
   assert.doesNotMatch(css, /height:\s*clamp\(330px,\s*30vw,\s*(?:390|410)px\)/);
+});
+
+test('project filters, headings and cards keep a shared inset across breakpoints', async () => {
+  const css = await source('styles.css');
+  const panels = [...css.matchAll(/\.project-surface\s*\{([^}]*)\}/g)];
+  assert.ok(panels.length);
+  for (const [, rules] of panels) {
+    // No breakpoint should bring back the flush 'padding: 12px 0' panel.
+    assert.match(rules, /padding:\s*(?:var\(--card-space\)|12px);/);
+  }
+  assert.match(css, /\.project-group\s*\{[^}]*padding-top:\s*24px/);
+  assert.match(css, /\.group-title\s*\{[^}]*margin:\s*0 0 var\(--card-gap\)/);
+  assert.match(css, /\.cards\s*\{[^}]*gap:\s*var\(--card-gap\)/);
+  assert.match(css, /\.case-study\s*\{[^}]*margin-top:\s*var\(--card-gap\)/);
 });
 
 test('contact heading fits the narrow-column text without clipping', async () => {
   const css = await source('styles.css');
-  // Desktop rule keeps its size but gains a long-word safety net.
-  assert.match(css, /\.contact-card h2\s*\{[^}]*font-size:\s*clamp\(44px,\s*7\.5vw,\s*92px\)[^}]*overflow-wrap:\s*break-word/s);
-  // Mobile floor must stay low enough that the longest locale word
-  // (RU "действительно") fits the ~246px column at 320px; the old
-  // clamp(42px, 13vw, 62px) overflowed it by ~24px.
+  // Keep the desktop heading compact enough to reach the actions on laptops.
+  assert.match(css, /\.contact-card h2\s*\{[^}]*font-size:\s*clamp\(40px,\s*5vw,\s*68px\)[^}]*overflow-wrap:\s*break-word/s);
+  // Leave room for long translated words in the 246px mobile column.
   const mobile = css.slice(css.indexOf('@media (max-width: 800px)'));
   assert.match(mobile, /\.contact-card h2\s*\{[^}]*font-size:\s*clamp\(34px,\s*10\.5vw,\s*62px\)/s);
   // The fix must come from sizing, not from hiding the overflow.
@@ -104,10 +119,10 @@ test('animated fields remain behind readable mobile cards', async () => {
   assert.match(css, /\.projects-field-visual\s*\{[^}]*inset:\s*0 calc\(50% - 50vw\);/s);
   assert.match(css, /\.proof-field-visual\s*\{[^}]*inset:\s*0 calc\(50% - 50vw\);/s);
   assert.match(css, /@media \(max-width: 800px\)[\s\S]*?\.visual-field\s*\{[^}]*width:\s*100vw;/s);
-  assert.match(css, /@media \(max-width: 800px\)[\s\S]*?\.projects-field-copy\s*\{[^}]*width:\s*calc\(100% - \(var\(--effect-field-gutter\) \* 2\)\)[^}]*margin:\s*var\(--effect-field-gutter\)[^}]*background:\s*var\(--panel-veil\)[^}]*backdrop-filter:\s*none;/s);
+  assert.match(css, /@media \(max-width: 800px\)[\s\S]*?\.projects-field-copy\s*\{[^}]*width:\s*calc\(100% - \(var\(--page-gutter\) \* 2\)\)[^}]*margin:\s*var\(--page-gutter\)[^}]*background:\s*var\(--panel-veil\)[^}]*backdrop-filter:\s*none;/s);
   assert.match(css, /@media \(max-width: 800px\)[\s\S]*?\.projects-field-visual\s*\{[^}]*inset:\s*0[^}]*opacity:\s*0\.9[^}]*mask-image:\s*none;/s);
   assert.match(css, /@media \(max-width: 800px\)[\s\S]*?\.proof-field-visual\s*\{[^}]*inset:\s*0[^}]*opacity:\s*0\.9[^}]*mask-image:\s*none;/s);
-  assert.match(css, /@media \(max-width: 800px\)[\s\S]*?\.proof-field-copy\s*\{[^}]*width:\s*calc\(100% - \(var\(--effect-field-gutter\) \* 2\)\)[^}]*margin:\s*var\(--effect-field-gutter\)/s);
+  assert.match(css, /@media \(max-width: 800px\)[\s\S]*?\.proof-field-copy\s*\{[^}]*width:\s*calc\(100% - \(var\(--page-gutter\) \* 2\)\)[^}]*margin:\s*var\(--page-gutter\)/s);
   assert.doesNotMatch(css, /\.projects-field-visual\s*\{[^}]*inset:[^;}]*-\d+px[^;}]*-\d+px[^;}]*;/s);
   assert.doesNotMatch(css, /\.proof-field-visual\s*\{[^}]*inset:[^;}]*-\d+px[^;}]*-\d+px[^;}]*;/s);
 });
@@ -115,7 +130,7 @@ test('animated fields remain behind readable mobile cards', async () => {
 test('tablet open-source glass panel uses the available width', async () => {
   const css = await source('styles.css');
   const tablet = css.slice(css.indexOf('@media (min-width: 801px) and (max-width: 1180px)'));
-  assert.match(tablet, /\.proof-field-copy\s*\{[^}]*width:\s*calc\(100% - \(var\(--effect-field-gutter\) \* 2\)\)[^}]*margin:\s*var\(--effect-field-gutter\)[^}]*background:\s*var\(--panel-veil\)/s);
+  assert.match(tablet, /\.proof-field-copy\s*\{[^}]*width:\s*calc\(100% - \(var\(--page-gutter\) \* 2\)\)[^}]*margin:\s*var\(--page-gutter\)[^}]*background:\s*var\(--panel-veil\)/s);
   assert.match(tablet, /\.proof-field-visual\s*\{[^}]*inset:\s*0[^}]*width:\s*auto[^}]*opacity:\s*0\.9[^}]*mask-image:\s*none/s);
   assert.match(tablet, /\.stars-field-visual,[\s\S]*?\.contact-field-visual\s*\{[^}]*inset:\s*0[^}]*opacity:\s*0\.9[^}]*mask-image:\s*none/s);
   assert.match(tablet, /\.proof-row\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) auto/s);
@@ -230,6 +245,22 @@ test('mobile panel text clears WCAG AA over the worst backdrop the veil can comp
       assert.ok(worst >= 4.5, `#${colour.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')} only reaches ${worst.toFixed(2)}:1`);
     }
   }
+});
+
+test('desktop labels on flat surfaces and print controls stay readable', async () => {
+  const css = await source('styles.css');
+  for (const selector of [/:root\s*\{([^}]+)\}/, /:root\[data-theme="dark"\]\s*\{([^}]+)\}/]) {
+    const block = selector.exec(css)[1];
+    const color = name => parseHex(new RegExp(name + ':\\s*(#[0-9a-f]{6})').exec(block)[1]);
+    for (const surface of ['--page', '--surface-solid', '--page-soft']) {
+      for (const ink of ['--ink-soft', '--ink-faint', '--accent-strong']) {
+        assert.ok(contrastRatio(color(ink), color(surface)) >= 4.5, ink + ' against ' + surface);
+      }
+    }
+  }
+  assert.match(css, /--type-meta: 12px/);
+  assert.match(css, /@media print[\s\S]+\.contact-actions a\.button\[target\]::after \{ content: attr\(href\)/);
+  assert.match(css, /html:not\(\.js\) \.section-nav\s*\{[^}]*display: grid/);
 });
 
 test('about copy stays readable over the rotozoom in every band and both themes', async () => {
@@ -363,7 +394,15 @@ test('featured case studies live in the bot-managed template with sized, lazy fi
   }
   // Case/demo link is separate from the repository link.
   assert.ok(html.includes('https://pypi.org/project/tg-agent/'));
-  assert.ok(html.includes('https://github.com/etopro/plugin-marketplace'));
+  assert.ok(html.includes('https://github.com/axisrow/yandex-direct-mcp-plugin/blob/main/docs/TOOLS.md'));
+  assert.ok(html.includes('href="#case-studies"'));
+  assert.match(html, /<dialog id="diagram-viewer"/);
+  for (const name of expected) {
+    assert.ok(html.includes('href="#case-' + name + '"'));
+    for (const step of [1, 2, 3]) {
+      assert.ok(html.includes('data-i18n="projects.case.' + name + '.step' + step + '"'));
+    }
+  }
   assert.ok((html.match(/class="case-link"/g) || []).length >= 2);
 
   // Every case figure: explicit dimensions, translated alt, lazy loading.
@@ -376,9 +415,11 @@ test('featured case studies live in the bot-managed template with sized, lazy fi
     assert.match(attrs, /data-i18n-attr="alt:[^"]+"/);
     assert.match(attrs, /loading="lazy"/);
     assert.match(attrs, /decoding="async"/);
-    const src = attrs.match(/src="([^"]+)"/)[1];
+    const src = attrs.match(/src="([^"]+)"/)[1].split('?')[0];
     assert.ok(buildPages.includes(`"${src}"`), `case asset ${src} must be in the build_pages.py allowlist`);
-    assert.ok(html.includes(`src="${src}"`));
+    const svg = await source(src);
+    assert.match(svg, /<svg /);
+    assert.doesNotMatch(svg, /src[.]main|147 MCP tools|v0[.][23][.]3/);
   }
 });
 
@@ -404,8 +445,15 @@ test('the proof rows are labelled as a sample and backed by a full registry', as
   assert.ok(countVar, 'registry summary must carry the counter as an i18n var');
   assert.equal(Number(countVar[1]), (registry.match(/<li>/g) || []).length);
   assert.equal(Number(countVar[1]), Number(/data-profile-value="merged_upstream_prs" data-target="(\d+)">/.exec(html)[1]));
-  // Every merged PR renders the same way — no co-author distinction.
-  assert.doesNotMatch(registry, /roleCoauthor/);
+  const entries = JSON.parse(await source('profile/projects.json')).contributions.filter(c => c.merged);
+  assert.equal((registry.match(/roleCoauthor/g) || []).length, entries.filter(c => c.role === 'coauthor').length);
+  assert.match(registry, /id="pr-search"/);
+  assert.match(registry, /class="proof-repo"/);
+  assert.match(outside, /Co-author · PR #1675/);
+  for (const c of entries) {
+    const url = 'https://github.com/' + c.repo + '/pull/' + c.pr_number + '"';
+    assert.equal(registry.includes(url), !c.link_unavailable);
+  }
   assert.match(registry, /data-i18n="opensource\.roleFeatured"/);
 });
 
@@ -418,7 +466,7 @@ test('navigation and generated values are data-driven', async () => {
     assert.match(html, new RegExp(`data-profile-value="${key}"`));
   }
   assert.equal((html.match(/data-profile-value="merged_upstream_prs"/g) || []).length, 3);
-  assert.match(html, /Cumulative GitHub stars across all repositories since/);
+  assert.match(html, /The chart keeps stars on original repositories even after removal/);
 });
 
 test('mobile navigation uses an accessible menu with full-size links', async () => {
@@ -538,6 +586,23 @@ test('i18n dictionaries carry the exact same key set in both languages', async (
   }
 });
 
+test('English case content and captions mirror the profile source across daily syncs', async () => {
+  const profile = JSON.parse(await source('profile/projects.json'));
+  const {translate} = loadI18nSandbox(await source('i18n.js'));
+  for (const item of profile.cases) {
+    const prefix = 'projects.case.' + item.project + '.';
+    for (const field of ['task', 'result', 'built', 'role']) {
+      assert.equal(translate('en', prefix + field), item[field]);
+    }
+    assert.equal(translate('en', prefix + 'imageAlt'), item.image_alt);
+    assert.equal(translate('en', item.demo_link_key), item.link_label);
+    item.steps.forEach((step, i) => assert.equal(translate('en', prefix + 'step' + (i + 1)), step));
+  }
+  for (const [project, description] of Object.entries(profile.descriptions)) {
+    assert.equal(translate('en', 'projects.desc.' + project), description);
+  }
+});
+
 test('i18n switcher is wired into the topbar next to the theme toggle and GitHub link', async () => {
   const html = await source('index.html');
   assert.match(html, /<label class="lang-select-label icon-button" for="lang-select"/);
@@ -604,7 +669,7 @@ test('applyTranslations rewrites textContent, attributes, and meta tags for the 
     '[data-i18n-attr]': [brandLink, githubLink],
     '[data-i18n-meta]': [titleTag, descriptionMeta]
   };
-  const documentElement = { lang: 'en', dataset: { lang: 'en' }, classList: { remove() {} } };
+  const documentElement = { lang: 'en', dataset: { lang: 'en' }, classList: createClassList() };
   const sandbox = {
     window: {},
     document: {
@@ -658,7 +723,7 @@ test('applyTranslations interpolates data-i18n-vars placeholders for text and me
     '[data-i18n-attr]': [],
     '[data-i18n-meta]': [chartTitle, chartDesc]
   };
-  const documentElement = { lang: 'en', dataset: { lang: 'en' }, classList: { remove() {} } };
+  const documentElement = { lang: 'en', dataset: { lang: 'en' }, classList: createClassList() };
   const sandbox = {
     window: {},
     document: {
@@ -676,7 +741,7 @@ test('applyTranslations interpolates data-i18n-vars placeholders for text and me
   const i18n = sandbox.window.PortfolioI18n;
 
   i18n.setLanguage('ru', false);
-  assert.equal(chartTitle.textContent, 'Совокупное число звёзд на GitHub с 2026-03-01');
+  assert.equal(chartTitle.textContent, 'История звёзд без форков с 2026-03-01');
   assert.equal(chartDesc.textContent, 'На графике показано 108 звёзд по состоянию на 2026-08-14.');
   // A malformed data-i18n-vars degrades to the untranslated {placeholder}
   // tokens instead of throwing, so the rest of the page still translates.
@@ -708,7 +773,7 @@ test('applyTranslations interpolates meta.description/ogDescription from live da
     '[data-i18n-attr]': [],
     '[data-i18n-meta]': [descriptionMeta, ogDescriptionMeta]
   };
-  const documentElement = { lang: 'en', dataset: { lang: 'en' }, classList: { remove() {} } };
+  const documentElement = { lang: 'en', dataset: { lang: 'en' }, classList: createClassList() };
   const sandbox = {
     window: {},
     document: {
@@ -771,7 +836,7 @@ test('the source stars chart keeps its interactive overlay in sync with the bot 
   }
 });
 
-test('the stars chart tooltip default and current total stay in sync with the hero counter', async () => {
+test('the star history uses recorded gains and the hero uses current public counts', async () => {
   const html = await source('index.html');
   const tooltip = /class="stars-tooltip-value">(\d+)★/.exec(html);
   const current = /class="stars-current"><strong>(\d+)★/.exec(html);
@@ -780,7 +845,12 @@ test('the stars chart tooltip default and current total stay in sync with the he
   assert.ok(current, 'index.html must contain a stars-current total');
   assert.ok(hero, 'index.html must contain the hero stars_earned counter');
   assert.equal(tooltip[1], current[1], 'tooltip default must match the current total');
-  assert.equal(current[1], hero[1], 'current total must match the hero stars_earned counter');
+  const { stats } = JSON.parse(await source('profile/projects.json'));
+  const { entries } = JSON.parse(await source('profile/data/stars-history.json'));
+  assert.equal(Number(current[1]), entries.at(-1).total);
+  assert.equal(Number(hero[1]), stats.stars_earned);
+  assert.equal(Number(/data-profile-value="starred_projects" data-target="(\d+)"/.exec(html)[1]), stats.starred_projects);
+  assert.equal(Number(/class="stars-scrubber"[^>]*max="(\d+)"/.exec(html)[1]), entries.length - 1);
 });
 
 test('main.js keeps the mobile-menu aria-label translated via PortfolioI18n', async () => {
@@ -1025,6 +1095,7 @@ async function runLoader({
   const appendedScripts = [];
   const warnings = [];
   const documentEvents = {};
+  const windowEvents = {};
   const mediaQueries = {};
   let fetchCalls = 0;
 
@@ -1100,7 +1171,7 @@ async function runLoader({
       return mql;
     },
     requestAnimationFrame(callback) { callback(0); return 1; },
-    addEventListener() {},
+    addEventListener(type, handler) { windowEvents[type] = handler; },
     removeEventListener() {},
     setTimeout,
     clearTimeout
@@ -1110,7 +1181,7 @@ async function runLoader({
   vm.runInContext(skinScript, sandbox, { filename: 'effect-skins.js' });
   vm.runInContext(script, sandbox, { filename: 'main.js' });
   await new Promise((resolve) => setTimeout(resolve, 5));
-  return { root, appendedScripts, warnings, fetchCalls, documentEvents, mediaQueries };
+  return { root, appendedScripts, warnings, fetchCalls, documentEvents, mediaQueries, windowEvents, location: sandbox.location };
 }
 
 function uiControl(attrs = {}, dataset = {}) {
@@ -1161,6 +1232,68 @@ test('tablet navigation closes outside the menu and when it returns to desktop',
   assert.equal(toggle.getAttribute('aria-expanded'), 'false', 'desktop resize resets the menu');
 });
 
+test('Escape restores focus to the open mobile menu button and missing translations fall back to English', async () => {
+  const toggle = uiControl({ 'aria-expanded': 'false' });
+  const nav = uiControl();
+  let focused = false;
+  toggle.focus = () => { focused = true; };
+  const runtime = await runLoader({
+    responseOk: false, elements: { 'menu-toggle': toggle, 'section-navigation': nav }
+  });
+  assert.equal(runtime.root.lang, 'en');
+  assert.equal(runtime.root.dataset.lang, 'en');
+  const escape = () => runtime.documentEvents.keydown.forEach(handler => handler({ key: 'Escape' }));
+  escape();
+  assert.equal(focused, false);
+  toggle.handlers.click();
+  escape();
+  assert.equal(focused, true);
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+});
+
+test('PR search covers unshown pages and resets the group counts and disclosure state', async () => {
+  const search = uiControl();
+  search.value = '';
+  const count = {};
+  const empty = {};
+  const more = uiControl();
+  const groupCount = {};
+  const rows = Array.from({ length: 13 }, (_, i) => ({
+    querySelector: () => ({ textContent: '#' + (100 + i) + ' Fix example', focus() {} })
+  }));
+  const group = {
+    querySelector: s => ({ 'summary span': { textContent: 'Org/Repo' }, '.proof-count': groupCount, '.proof-more': more })[s],
+    querySelectorAll: () => rows
+  };
+  await runLoader({
+    responseOk: false,
+    elements: { 'pr-search': search, 'pr-count': count, 'pr-empty': empty },
+    nodeLists: { '.proof-repo': [group] }
+  });
+  assert.equal(rows.filter(r => !r.hidden).length, 10);
+  assert.equal(more.hidden, false);
+  more.handlers.click();
+  assert.equal(rows.filter(r => !r.hidden).length, 13);
+  assert.equal(more.hidden, true);
+  search.value = '  REPO #112   fix ';
+  search.handlers.input();
+  assert.equal(group.open, true);
+  assert.equal(count.textContent, '1');
+  assert.equal(groupCount.textContent, '1');
+  assert.deepEqual(rows.filter(r => !r.hidden), [rows[12]]);
+  search.value = 'missing';
+  search.handlers.input();
+  assert.equal(group.hidden, true);
+  assert.equal(empty.hidden, false);
+  search.value = '';
+  search.handlers.input();
+  assert.equal(empty.hidden, true);
+  assert.equal(group.open, false);
+  assert.equal(group.hidden, false);
+  assert.equal(groupCount.textContent, '13');
+  assert.equal(rows.filter(r => !r.hidden).length, 10);
+});
+
 test('project filters expose the active choice and keep generated markup accessible', async () => {
   for (const markup of [await source('index.html'), await source('profile/sync/templates/projects.html.j2')]) {
     assert.match(markup, /class="project-filter-bar" role="group"/);
@@ -1170,11 +1303,25 @@ test('project filters expose the active choice and keep generated markup accessi
   const all = uiControl({ 'aria-pressed': 'true' }, { filter: 'all' });
   const agents = uiControl({ 'aria-pressed': 'false' }, { filter: 'agent-tooling' });
   const groups = ['integrations', 'agent-tooling', 'evaluation-data'].map((category) => uiControl({}, { category }));
-  await runLoader({ responseOk: false, nodeLists: { '.filter-pill': [all, agents], '.project-group': groups } });
+  let scrolled = false;
+  const target = {
+    closest() { return groups[0].classList.contains('is-hidden') ? groups[0] : null; },
+    focus() {}, scrollIntoView() { scrolled = true; }
+  };
+  const runtime = await runLoader({
+    responseOk: false, elements: { 'case-example': target },
+    nodeLists: { '.filter-pill': [all, agents], '.project-group': groups }
+  });
   agents.handlers.click();
   assert.equal(all.getAttribute('aria-pressed'), 'false');
   assert.equal(agents.getAttribute('aria-pressed'), 'true');
   assert.deepEqual(groups.map((group) => group.classList.contains('is-hidden')), [true, false, true]);
+  runtime.location.hash = '#case-example';
+  runtime.windowEvents.hashchange();
+  assert.equal(scrolled, true);
+  assert.equal(all.getAttribute('aria-pressed'), 'true');
+  assert.ok(groups.every(group => !group.classList.contains('is-hidden')));
+  agents.handlers.click();
   all.handlers.click();
   assert.equal(all.getAttribute('aria-pressed'), 'true');
   assert.equal(agents.getAttribute('aria-pressed'), 'false');
@@ -1738,6 +1885,7 @@ test('the stars chart tooltip shows an interpolated calendar date, not a shared 
   const script = await source('main.js');
   const skinScript = await source('effect-skins.js');
   const root = { dataset: { theme: 'dark' }, classList: createClassList() };
+  const scrubber = uiControl();
   const tooltipDate = { textContent: '' };
   const tooltipValue = { textContent: '' };
   const tooltip = {
@@ -1795,6 +1943,7 @@ test('the stars chart tooltip shows an interpolated calendar date, not a shared 
         if (selector === 'meta[name="demoscene-base"]') {
           return { getAttribute() { return 'assets/demoscene'; } };
         }
+        if (selector === '.stars-scrubber') return scrubber;
         if (selector === '.stars-chart svg') return starsSvg;
         if (selector === '.stars-chart .stars-tooltip') return tooltip;
         return null;
@@ -1824,6 +1973,13 @@ test('the stars chart tooltip shows an interpolated calendar date, not a shared 
   assert.match(tooltipDate.textContent, /^\d{4}-\d{2}-\d{2}$/, 'the tooltip date must be a full ISO date, not a month name');
   assert.notEqual(tooltipDate.textContent, '2026-03-01');
   assert.notEqual(tooltipDate.textContent, '2026-08-15');
+  assert.equal(scrubber.value, '1');
+  scrubber.value = '2';
+  scrubber.handlers.input();
+  assert.equal(scrubber.getAttribute('aria-valuetext'), '2026-08-15 · 110★');
+  assert.equal(tooltipValue.textContent, '110★');
+  scrubber.handlers.keydown({ key: 'Escape' });
+  assert.equal(tooltip.classList.contains('is-active'), false);
 });
 
 test('the stars chart ships the raw series and a 12px label floor for the adaptive layout', async () => {
@@ -2454,6 +2610,10 @@ test('a failing storage backend must not break pausing', async () => {
 test('a stored pause coexists with reduced motion and the mobile budget', async () => {
   // Reduced motion keeps priority: even after un-pausing, scenes stay static.
   const reduced = await runEffectRuntime({ fxControls: true, reducedMotion: true });
+  assert.equal(reduced.fxPause.checked, false);
+  assert.equal(reduced.fxPause.disabled, true);
+  assert.equal(reduced.fxSpeed.disabled, true);
+  assert.equal(reduced.fxPauseState.textContent, 'System limit');
   const reducedHero = reduced.elements.get('#hero-metaballs');
   reduced.mountObserver.deliver([{ target: reducedHero, isIntersecting: true, intersectionRatio: 0.4 }]);
   assert.deepEqual(reduced.controllers[0].renderTimes, [0], 'reduced motion must render one static frame');

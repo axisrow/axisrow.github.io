@@ -104,7 +104,7 @@ jobs:
       - name: Generate profile fragments
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
-        run: python3 profile/sync/generate.py
+        run: python3 profile/sync/generate.py --update-snapshot
 
       # stars_history.py may have extended the history (a new day or new star
       # events since the last run) and discover_contributions.py may have

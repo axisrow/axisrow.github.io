@@ -15,6 +15,12 @@
   var activatedEffectSelectors = new Set();
   var libraryReady = false;
   var remountTimer = null;
+  var updatePauseUi;
+
+  if (!window.PortfolioI18n) {
+    root.lang = root.dataset.lang = "en";
+    root.classList.remove("lang-loading");
+  }
 
   // Explicit user pause for the background animation, stored separately from
   // the FX speed multiplier (a 0.2x speed still keeps render loops alive; a
@@ -390,6 +396,7 @@
     destroyEffects();
     root.classList.remove("demoscene-ready");
     root.classList.add("demoscene-fallback");
+    if (updatePauseUi) updatePauseUi();
     console.warn("Animated accents are using their static fallback.", error.message);
   }
 
@@ -456,6 +463,7 @@
     root.classList.remove("demoscene-fallback");
     root.classList.toggle("demoscene-reduced", reduceMotionQuery.matches);
     root.classList.add("demoscene-ready");
+    if (updatePauseUi) updatePauseUi();
     syncEffectPlayback();
   }
 
@@ -504,7 +512,10 @@
       }
     });
     navLinks.forEach(function (link) {
-      link.classList.toggle("is-active", link.dataset.nav === activeId);
+      var active = link.dataset.nav === activeId;
+      link.classList.toggle("is-active", active);
+      if (active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
     });
   }
 
@@ -541,7 +552,10 @@
   });
 
   document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape") closeMenu();
+    if (event.key === "Escape" && menuToggle && menuToggle.getAttribute("aria-expanded") === "true") {
+      closeMenu();
+      menuToggle.focus();
+    }
   });
 
   document.addEventListener("click", function (event) {
@@ -622,6 +636,7 @@
     remountEffects();
   });
   reduceMotionQuery.addEventListener("change", function () {
+    if (updatePauseUi) updatePauseUi();
     document.querySelectorAll(".reveal").forEach(function (element) {
       element.classList.add("is-visible");
     });
@@ -646,6 +661,23 @@
       };
       window.addEventListener('scroll', onScroll);
       onScroll();
+    }
+
+    var resume = document.querySelector('.resume-button');
+    if (resume) resume.addEventListener('click', function () { window.print(); });
+
+    var viewer = document.getElementById('diagram-viewer');
+    if (viewer && typeof viewer.showModal === 'function') {
+      document.querySelectorAll('.diagram-open').forEach(function (button) {
+        button.hidden = false;
+        button.addEventListener('click', function () {
+          var panel = button.closest('.case-study');
+          viewer.querySelector('h2').textContent = panel.querySelector('.case-name').textContent;
+          viewer.appendChild(panel.querySelector('.case-workflow').cloneNode(true));
+          viewer.showModal();
+        });
+      });
+      viewer.addEventListener('close', function () { viewer.querySelector('figure').remove(); });
     }
 
     // Stars chart tooltip & crosshair
@@ -699,10 +731,13 @@
         var r = starsSvg.getBoundingClientRect();
         return ((clientX - r.left) / r.width) * viewBox.width;
       }
-      hoverTarget.addEventListener('pointermove', function (e) {
-        var svgX = clientToSvgX(e.clientX);
-        var n = nearest(svgX);
+      var scrubber = document.querySelector('.stars-scrubber');
+      function showPoint(n) {
         if (!n) return;
+        if (scrubber) {
+          scrubber.value = String(n.idx);
+          scrubber.setAttribute('aria-valuetext', (n.date || getDateForX(n.x)) + ' · ' + n.stars + '★');
+        }
         if (crosshair) {
           crosshair.setAttribute('x1', n.x);
           crosshair.setAttribute('x2', n.x);
@@ -716,12 +751,28 @@
         if (tooltipValue) tooltipValue.textContent = n.stars + '★';
         if (tooltipDate)  tooltipDate.textContent  = n.date || getDateForX(n.x);
         if (tooltip) tooltip.classList.add('is-active');
-      });
-      hoverTarget.addEventListener('pointerleave', function () {
+      }
+      function hidePoint() {
         if (crosshair) crosshair.setAttribute('opacity', '0');
         if (hoverDot)  hoverDot.setAttribute('opacity', '0');
         if (tooltip)   tooltip.classList.remove('is-active');
+      }
+      function showSelectedDate() { showPoint(points[Number(scrubber.value)]); }
+      hoverTarget.addEventListener('pointermove', function (e) {
+        showPoint(nearest(clientToSvgX(e.clientX)));
       });
+      hoverTarget.addEventListener('pointerleave', function () {
+        if (!scrubber || document.activeElement !== scrubber) hidePoint();
+      });
+      if (scrubber) {
+        scrubber.hidden = false;
+        scrubber.addEventListener('focus', showSelectedDate);
+        scrubber.addEventListener('input', showSelectedDate);
+        scrubber.addEventListener('blur', hidePoint);
+        scrubber.addEventListener('keydown', function (event) {
+          if (event.key === 'Escape') hidePoint();
+        });
+      }
 
       // Adaptive geometry. The static markup is a 960x340 viewBox that scales
       // down as an image: on a ~370px phone its 11-unit labels render at ~4px.
@@ -837,6 +888,7 @@
               crosshair.setAttribute('y2', (top + plotH).toFixed(1));
             }
             starsSvg.setAttribute('viewBox', '0 0 ' + cssW + ' ' + cssH);
+            if (scrubber && document.activeElement === scrubber) showSelectedDate();
           }
           renderChart(starsSvg.getBoundingClientRect().width);
           var starsResizeObserver = new ResizeObserver(function (entries) {
@@ -952,21 +1004,79 @@
     // Project filter pills
     var pills = document.querySelectorAll('.filter-pill');
     var groups = document.querySelectorAll('.project-group');
-    pills.forEach(function (pill) {
-      pill.addEventListener('click', function () {
-        var filter = pill.dataset.filter;
-        pills.forEach(function (p) {
-          var active = p === pill;
-          p.classList.toggle('is-active', active);
-          p.setAttribute('aria-pressed', String(active));
-        });
-        groups.forEach(function (g) {
-          var cat = g.dataset.category;
-          var hide = filter !== 'all' && cat !== filter;
-          g.classList.toggle('is-hidden', hide);
-        });
+    function filterProjects(filter) {
+      pills.forEach(function (pill) {
+        var selected = pill.dataset.filter === filter;
+        pill.classList.toggle('is-active', selected);
+        pill.setAttribute('aria-pressed', String(selected));
       });
+      groups.forEach(function (group) {
+        group.classList.toggle('is-hidden', filter !== 'all' && group.dataset.category !== filter);
+      });
+    }
+    pills.forEach(function (pill) {
+      pill.addEventListener('click', function () { filterProjects(pill.dataset.filter); });
     });
+    function revealCase(hash) {
+      if (!hash || !hash.startsWith('#case-')) return;
+      var target = document.getElementById(hash.slice(1));
+      if (!target || !target.closest('.project-group.is-hidden')) return;
+      filterProjects('all');
+      target.focus({ preventScroll: true });
+      target.scrollIntoView();
+    }
+    document.querySelectorAll('a[href^="#case-"]').forEach(function (link) {
+      link.addEventListener('click', function () { revealCase(link.hash); });
+    });
+    window.addEventListener('hashchange', function () { revealCase(window.location.hash); });
+
+    // Keep search outside the groups so the field remains available with zero results.
+    var search = document.getElementById('pr-search');
+    if (search) {
+      var repositories = Array.from(document.querySelectorAll('.proof-repo'), function (group) {
+        var name = group.querySelector('summary span').textContent.toLowerCase();
+        var rows = Array.from(group.querySelectorAll('li'), function (item) {
+          return { item: item, text: name + ' ' + item.querySelector('a, .proof-archived').textContent.toLowerCase() };
+        });
+        var more = group.querySelector('.proof-more');
+        var count = group.querySelector('.proof-count');
+        var matches = [];
+        var shown = 0;
+        function nextPage() {
+          var first = shown;
+          shown = Math.min(matches.length, first + 10);
+          matches.slice(first, shown).forEach(function (row) { row.item.hidden = false; });
+          more.hidden = shown === matches.length;
+          if (first && matches[first]) {
+            var link = matches[first].item.querySelector('a');
+            if (link) link.focus();
+          }
+        }
+        more.addEventListener('click', nextPage);
+
+        return function filterRepo(terms) {
+          shown = 0;
+          matches = rows.filter(function (row) {
+            row.item.hidden = true;
+            return terms.every(function (term) { return row.text.includes(term); });
+          });
+          count.textContent = String(matches.length);
+          group.hidden = !matches.length;
+          group.open = Boolean(terms.length && matches.length);
+          nextPage();
+          return matches.length;
+        };
+      });
+      function searchContributions() {
+        var terms = search.value.toLowerCase().match(/\S+/g) || [];
+        var total = 0;
+        repositories.forEach(function (filterRepo) { total += filterRepo(terms); });
+        document.getElementById('pr-count').textContent = String(total);
+        document.getElementById('pr-empty').hidden = total !== 0;
+      }
+      search.addEventListener('input', searchContributions);
+      searchContributions();
+    }
 
     // FX Playground
     var fxToggle = document.getElementById('fx-toggle');
@@ -1065,18 +1175,26 @@
       });
     }
     if (fxPause) {
-      // The switch reads "animation running": unchecked = user pause.
-      var updatePauseUi = function () {
-        fxPause.checked = !fxPaused;
+      // A system preference or a failed bundle takes precedence over user pause.
+      updatePauseUi = function () {
+        var fallback = root.classList.contains("demoscene-fallback");
+        var limited = reduceMotionQuery.matches || fallback;
+        fxPause.checked = !limited && !fxPaused;
+        fxPause.disabled = limited;
+        if (fxSpeed) fxSpeed.disabled = limited;
+        if (fxReset) fxReset.disabled = limited;
         if (fxPauseState) {
-          var key = fxPaused ? 'fx.state.paused' : 'fx.state.running';
+          var state = fallback ? 'unavailable' : reduceMotionQuery.matches ? 'reduced' : fxPaused ? 'paused' : 'running';
+          var key = 'fx.state.' + state;
+          var labels = { unavailable: 'Unavailable', reduced: 'System limit', paused: 'Paused', running: 'Running' };
           // Keep the key in the attribute so a later language switch
           // re-translates the state through the ordinary data-i18n pass.
           fxPauseState.setAttribute('data-i18n', key);
-          fxPauseState.textContent = menuLabel(key, fxPaused ? 'Paused' : 'Running');
+          fxPauseState.textContent = menuLabel(key, labels[state]);
         }
       };
       fxPause.addEventListener('change', function () {
+        if (fxPause.disabled) return;
         storeFxPause(!fxPause.checked);
         updatePauseUi();
         // No remount: appearance and speed are untouched, so routing through
