@@ -2077,6 +2077,15 @@
       "merged_at": "2026-12-06",
       "role": "author",
       "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 952,
+      "title": "test: prove a checkout keeps the layout names and a name grants no authority (U20)",
+      "merged": true,
+      "merged_at": "2026-12-12",
+      "role": "author",
+      "featured": false
     }
   ],
   "tech_stack": [
