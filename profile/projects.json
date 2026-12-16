@@ -2086,6 +2086,15 @@
       "merged_at": "2026-12-12",
       "role": "author",
       "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 957,
+      "title": "[M1.1] A06.2: Workshop weld builds an assembly",
+      "merged": true,
+      "merged_at": "2026-12-16",
+      "role": "author",
+      "featured": false
     }
   ],
   "tech_stack": [
