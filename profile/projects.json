@@ -2104,6 +2104,15 @@
       "merged_at": "2026-12-16",
       "role": "author",
       "featured": false
+    },
+    {
+      "repo": "OrchestratorInc/agent-orchestrator",
+      "pr_number": 3906,
+      "title": "fix(terminal): bound replay write accounting so a stalled write cannot black out the pane",
+      "merged": true,
+      "merged_at": "2026-12-18",
+      "role": "author",
+      "featured": false
     }
   ],
   "tech_stack": [
