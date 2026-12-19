@@ -2113,6 +2113,15 @@
       "merged_at": "2026-12-18",
       "role": "author",
       "featured": false
+    },
+    {
+      "repo": "Wangnov/codex-meter",
+      "pr_number": 14,
+      "title": "fix(i18n): 统一扩展界面语言并补齐 9 个地区的翻译",
+      "merged": true,
+      "merged_at": "2026-12-18",
+      "role": "author",
+      "featured": false
     }
   ],
   "tech_stack": [
