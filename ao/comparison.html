@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Что уже работает в AO · Agent Orchestrator</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="overview.css">
+</head>
+<body class="report">
+  <header class="mast"><div class="wrap bar">
+    <a class="brand" href="./?lang=ru"><img src="mark.svg" width="30" height="30" alt=""> Agent Orchestrator</a>
+    <a class="back" href="./?lang=ru#reports">← К материалам</a>
+  </div></header>
+  <main class="wrap">
+    <nav class="tabs" aria-label="Материалы"><a href="roadmap.html">План работ</a><a href="backlog.html">Задачи</a><a href="comparison.html" aria-current="page">Возможности</a><a href="audit.html">Аудит</a></nav>
+    <h1>Что уже работает в AO</h1>
+    <div class="columns">
+      <nav class="toc" aria-label="Содержание">
+        <b>Содержание</b>
+        <a href="#section-1">Сверка по сценам</a>
+        <a href="#section-2">Ревью для 100 сессий без просмотра кода</a>
+        <a href="#section-3">Что подтверждает получение замечания</a>
+        <a href="#section-4">Границы проверки</a>
+      </nav>
+      <article>
+<p>22 декабря 2026 года · <a href="https://github.com/axisrow/agent-orchestrator/commit/f0959143f076a939f4428d3d326964f37559e843">Проверенная версия AO</a> · <a href="https://github.com/axisrow/agent-orchestrator/tree/8befa46a83d811c9a1b9dd872f391656210a394b/frontend/e2e/overview-demo">Сценарий записи</a> · <a href="./?lang=ru#demo">Смотреть видео</a></p>
+<p><strong>Главный пробел — управление группой задач от имени пользователя.</strong> AO уже запускает отдельных исполнителей, следит за PR, проводит ревью и передаёт обратную связь. Пока нет штатного сквозного сценария «один запрос → согласованный план → исполнение по зависимостям → ответы в общей очереди → проверенный итог».</p>
+<h2 id="section-1">Сверка по сценам</h2>
+<table>
+<thead>
+<tr>
+<th>Время</th>
+<th>Действие</th>
+<th>Что работает</th>
+<th>Что добавлено для съёмки или требует реализации</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="Время">00:00–00:05</td>
+<td data-label="Действие">Обзор с закрытой панелью, смешанные статусы</td>
+<td data-label="Что работает">В <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/frontend/src/renderer/components/OverviewPage.tsx#L117">основном экране</a> есть проекты, сворачивание, фильтры, архив, данные PR и спиннер. <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/frontend/src/renderer/stores/ui-store.ts#L265">Закрытие панели</a> штатное.</td>
+<td data-label="Что добавлено для съёмки или требует реализации">Пять счётчиков, разделение PR и состояния, иконки ревью — работающий React-код <a href="https://github.com/axisrow/agent-orchestrator/blob/1fa6f1a73acce6ad0f69c36bc46ccd83ac082579/frontend/src/renderer/components/OverviewPage.tsx#L167">демоветки</a>, в main его нет. Цветная матрица и общий итог справа снизу — <a href="https://github.com/axisrow/agent-orchestrator/blob/1fa6f1a73acce6ad0f69c36bc46ccd83ac082579/frontend/e2e/overview-demo/record.ts#L80">оформление записи</a>. Состав и изменения сессий заданы заранее. <a href="https://github.com/axisrow/agent-orchestrator/issues/511">#511</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/530">#530</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/528">#528</a>.</td>
+</tr>
+<tr>
+<td data-label="Время">00:05–00:12</td>
+<td data-label="Действие">New task → I want a super app</td>
+<td data-label="Что работает"><a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/frontend/src/renderer/components/GlobalNewTaskDialog.tsx#L15">Штатное окно</a> доступно из оболочки. Для выбранного проекта <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/service/session/delegation.go#L66">DelegateTask</a> создаёт одного воркера и открывает его сессию.</td>
+<td data-label="Что добавлено для съёмки или требует реализации">В ролике кнопка и короткая форма <a href="https://github.com/axisrow/agent-orchestrator/blob/1fa6f1a73acce6ad0f69c36bc46ccd83ac082579/frontend/e2e/overview-demo/prototype.tsx#L28">запоминают заранее известный промпт</a>. Нужны выбор проекта, отправка оркестратору и возвращение к запуску в «Обзоре». Сценарий описан в <a href="https://github.com/axisrow/agent-orchestrator/issues/534">#534</a>.</td>
+</tr>
+<tr>
+<td data-label="Время">00:12–00:22</td>
+<td data-label="Действие">План, десять запусков, всего 100 сессий</td>
+<td data-label="Что работает">Оркестратор умеет <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/session_manager/prompt.go#L312">координировать существующих воркеров и вызывать ao spawn</a>. Он может сформировать план текстом и делегировать части задания.</td>
+<td data-label="Что добавлено для съёмки или требует реализации">Проект и список задач сгенерированы сценарием. Нужен сохраняемый план со связями, критериями готовности, бюджетами и восстановлением после рестарта. <a href="https://github.com/axisrow/agent-orchestrator/issues/512">#512</a> предполагает однократное одобрение. Автостарт без него в видео — отдельное продуктовое решение. <a href="https://github.com/axisrow/agent-orchestrator/pull/520">PR #520</a> покрывает лишь проверку зависимостей. <a href="https://github.com/axisrow/agent-orchestrator/issues/527">#527</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/508">#508</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/506">#506</a>, <a href="https://github.com/axisrow/agent-orchestrator/pull/519">PR #519</a>.</td>
+</tr>
+<tr>
+<td data-label="Время">00:22–00:28 и 00:56–01:05</td>
+<td data-label="Действие">Выбор способа входа и текстовый ответ</td>
+<td data-label="Что работает">В поддерживаемых Chat-сессиях <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/frontend/src/renderer/components/chat/ElicitationDock.tsx#L29">вопросы, варианты и текст</a> работают. <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/frontend/src/renderer/components/chat/ElicitationDock.test.tsx#L30">Тесты</a> проверяют ответы для Codex и Claude. В TUI доступны терминал и отправка сообщений с ограничениями.</td>
+<td data-label="Что добавлено для съёмки или требует реализации">В ролике <a href="https://github.com/axisrow/agent-orchestrator/blob/1fa6f1a73acce6ad0f69c36bc46ccd83ac082579/frontend/e2e/overview-demo/prototype.tsx#L70">ответ записывается локально</a>. Нужна <a href="https://github.com/axisrow/agent-orchestrator/issues/535">единая очередь вопросов</a> со связью с конкретной сессией и актуальным запросом. Нельзя автоматически посылать текст в диалог разрешений. <a href="https://github.com/axisrow/agent-orchestrator/issues/505">#505</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/453">#453</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/457">#457</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/447">#447</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/406">#406</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/493">#493</a>.</td>
+</tr>
+<tr>
+<td data-label="Время">00:28–00:38</td>
+<td data-label="Действие">CI падает, воркер исправляет ошибку</td>
+<td data-label="Что работает"><a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/lifecycle/reactions.go#L287">Наблюдатель и lifecycle</a> могут отправить владельцу PR сведения о проваленных проверках. Учитываются настройки и ограничения доставки. Исправление и push делает агент, CI запускается в репозитории.</td>
+<td data-label="Что добавлено для съёмки или требует реализации">Проверка оплаты и результаты тестов в ролике вымышлены. Для достоверной карточки нужны конкретный запуск, ссылка, версия кода, факт доставки задания и результат следующей проверки. <a href="https://github.com/axisrow/agent-orchestrator/issues/511">#511</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/385">#385</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/489">#489</a>.</td>
+</tr>
+<tr>
+<td data-label="Время">00:38–00:54</td>
+<td data-label="Действие">Ревью, замечание, доработка, повторная проверка</td>
+<td data-label="Что работает">Есть <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/autoreview/coordinator.go#L186">координатор автоматического ревью</a>, отдельный ревьюер, <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/domain/review.go#L75">данные о проверяемом коммите, замечаниях и публикации</a>, вкладка Reviews. Замечания из PR могут попасть к исполнителю <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/lifecycle/reactions.go#L330">через наблюдение за репозиторием</a>.</td>
+<td data-label="Что добавлено для съёмки или требует реализации"><a href="https://github.com/axisrow/agent-orchestrator/blob/1fa6f1a73acce6ad0f69c36bc46ccd83ac082579/frontend/e2e/overview-demo/prototype.tsx#L115">Карточка, диалог и одобрение</a> написаны для ролика. Для <a href="https://github.com/axisrow/agent-orchestrator/issues/536">сводки по ревью</a> достаточно результата, следующего действия и признака, что требуется человек. Необходимы повторное ревью текущего коммита, обработка зависаний и неопределённой публикации. <a href="https://github.com/axisrow/agent-orchestrator/issues/514">#514</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/502">#502</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/501">#501</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/402">#402</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/407">#407</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/504">#504</a>.</td>
+</tr>
+<tr>
+<td data-label="Время">00:54–01:15</td>
+<td data-label="Действие">Слияния и закрытие в разном порядке</td>
+<td data-label="Что работает">Есть <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/service/pr/action_service.go#L178">явное слияние с повторной проверкой SHA</a>. При включённой политике AO может <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/lifecycle/reactions.go#L196">завершать сессию после merge</a>, если агент не active, есть хотя бы один merged PR и не осталось открытых.</td>
+<td data-label="Что добавлено для съёмки или требует реализации">В видео оба перехода происходят по <a href="https://github.com/axisrow/agent-orchestrator/blob/1fa6f1a73acce6ad0f69c36bc46ccd83ac082579/frontend/e2e/overview-demo/scene.ts#L36">расписанию</a>. По умолчанию политика <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/domain/projectconfig.go#L197">выключена</a>. Текущее завершение вызывает <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/lifecycle/reactions.go#L433">Kill</a>. <a href="https://github.com/axisrow/agent-orchestrator/issues/532">#532</a> требует отдельного безопасного архивирования без остановки процесса. <a href="https://github.com/axisrow/agent-orchestrator/issues/531">#531</a> относится к проверке защиты merge, не разрешает включать его автоматически. Также <a href="https://github.com/axisrow/agent-orchestrator/issues/436">#436</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/514">#514</a>.</td>
+</tr>
+<tr>
+<td data-label="Время">01:15–01:20</td>
+<td data-label="Действие">Super App complete</td>
+<td data-label="Что работает">Существуют <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/service/report/coordinator.go#L232">отчёты воркеров</a>, состояния PR и уведомления.</td>
+<td data-label="Что добавлено для съёмки или требует реализации"><a href="https://github.com/axisrow/agent-orchestrator/blob/1fa6f1a73acce6ad0f69c36bc46ccd83ac082579/frontend/e2e/overview-demo/prototype.tsx#L176">Итог демо</a> опирается на число архивных строк. Успех проекта надо выводить из критериев задач, обязательных проверок и при необходимости QA. Архивирование не доказывает готовность приложения. <a href="https://github.com/axisrow/agent-orchestrator/issues/512">#512</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/524">#524</a>, <a href="https://github.com/axisrow/agent-orchestrator/pull/526">PR #526</a>.</td>
+</tr>
+</tbody></table>
+<p>В ролике время сжато. В <a href="https://github.com/axisrow/agent-orchestrator/issues/527">#527</a> приведена медиана 13,8 с для успешных запросов создания сессии из локальной выборки. Ролик не подтверждает запуск десяти реальных процессов за пять секунд, пропускную способность или стоимость работы моделей.</p>
+<h2 id="section-2">Ревью для 100 сессий без просмотра кода</h2>
+<p>В «Обзоре» нужны <strong>масштаб проблемы, ответственный и действие для человека</strong>. Код и замечания с номерами строк оставить за явным переходом в PR. Ниже — пример для сцены Payments.</p>
+<table>
+<thead>
+<tr>
+<th>Событие</th>
+<th>Строка в «Обзоре»</th>
+<th>Действие человека</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="Событие">Ревьюер нашёл риск</td>
+<td data-label="Строка в «Обзоре»"><strong>Payments · Нужна правка</strong>. Заказы с одинаковым номером в разных магазинах могут помешать оплате.</td>
+<td data-label="Действие человека">Пока нет. AO проверяет доставку замечания.</td>
+</tr>
+<tr>
+<td data-label="Событие">Воркер получил замечание</td>
+<td data-label="Строка в «Обзоре»"><strong>Исправляет Payments</strong>. Добавляет идентификатор магазина.</td>
+<td data-label="Действие человека">Нет. Показывать «исправляет» только при подтверждённом ходе.</td>
+</tr>
+<tr>
+<td data-label="Событие">Отправлен новый коммит</td>
+<td data-label="Строка в «Обзоре»"><strong>Повторная проверка</strong>. Предыдущий вердикт устарел.</td>
+<td data-label="Действие человека">Нет, если повторный запуск подтверждён.</td>
+</tr>
+<tr>
+<td data-label="Событие">Автопроверки пройдены</td>
+<td data-label="Строка в «Обзоре»"><strong>AO одобрил · CI прошёл</strong>. Статус GitHub и право на merge указаны отдельно.</td>
+<td data-label="Действие человека">Только если политика требует одобрения или команды.</td>
+</tr>
+<tr>
+<td data-label="Событие">Действительно нужен человек</td>
+<td data-label="Строка в «Обзоре»"><strong>Notifications · Какие уведомления включить?</strong></td>
+<td data-label="Действие человека">Ответить здесь. После подтверждения убрать запрос из очереди.</td>
+</tr>
+<tr>
+<td data-label="Событие">Автоматика не смогла продолжить</td>
+<td data-label="Строка в «Обзоре»"><strong>Payments · Правки не доставлены</strong>. Показать причину и последнюю попытку.</td>
+<td data-label="Действие человека">Предложить безопасное действие, если автоматические попытки исчерпаны.</td>
+</tr>
+</tbody></table>
+<p><a href="https://github.com/axisrow/agent-orchestrator/issues/505#issuecomment-7890395882">Правила очереди внимания</a> помогают отделять запросы к человеку от автоматических действий. Сбой CI, старое замечание и штатный выход сами по себе не требуют решения.</p>
+<h2 id="section-3">Что подтверждает получение замечания</h2>
+<p><strong>Отправка, получение и исправление — три разных события.</strong> В <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/daemon/lifecycle_wiring.go#L459">сборке сервиса демона</a> не передаётся WithLifecycleReducer. При таком подключении <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/service/review/review.go#L976">прямая доставка результата</a> пропускается. Отдельно действует путь через опубликованные комментарии и наблюдение за репозиторием. <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/session_manager/prompt.go#L473">Инструкция воркеру</a> предусматривает получение комментариев и проверку одобрения через ao review ls. Пустое поле delivered_at не доказывает потерю комментариев. Перед показом «исправляет» нужен наблюдаемый факт принятия работы именно по этому PR и коммиту.</p>
+<p><strong>Проверка кода и проверка пользовательского сценария различаются.</strong> <a href="https://github.com/axisrow/agent-orchestrator/issues/524">#524</a> описывает QA по критериям приёмки. <a href="https://github.com/axisrow/agent-orchestrator/pull/526">PR #526</a> содержит правила выбора момента запуска, без полного запуска агента и интерфейса. Не следует обещать готовое приложение только потому, что все PR закрыты.</p>
+<h2 id="section-4">Границы проверки</h2>
+<p>Проверены ветка форка main на <code>f0959143f0</code> и исходный сценарий <a href="https://github.com/axisrow/agent-orchestrator/commit/1fa6f1a73acce6ad0f69c36bc46ccd83ac082579">1fa6f1a73a</a>. Ветка демонстрации отличается файлом экрана, тестами, командой запуска и сценарием. Изменений демона в ней нет. Штатные тесты девяти Go-пакетов и 435 проверок в девяти файлах фронтенда прошли на проверенном коммите. Это проверки отдельных функций. Сквозная работа ста реальных агентов, отправка ответов, слияние и архивирование на живых проектах не выполнялись.</p>
+<p>Финальная запись использует <a href="https://github.com/axisrow/agent-orchestrator/tree/8befa46a83d811c9a1b9dd872f391656210a394b/frontend/e2e/overview-demo">обновлённый сценарий</a>. Все сессии, вопросы, проверки и решения в кадре смоделированы. Подписи о доступности функций относятся к версии форка на момент записи. В <a href="roadmap.html">плане работ</a> учтены более поздние изменения и задачи #534–536.</p>
+      </article>
+    </div>
+  </main>
+  <footer class="wrap"><a href="./?lang=ru#demo">← Смотреть демо</a><a href="#top">Наверх ↑</a></footer>
+</body>
+</html>

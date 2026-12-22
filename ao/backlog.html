@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>50 открытых задач форка · Agent Orchestrator</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="overview.css">
+</head>
+<body class="report">
+  <header class="mast"><div class="wrap bar">
+    <a class="brand" href="./?lang=ru"><img src="mark.svg" width="30" height="30" alt=""> Agent Orchestrator</a>
+    <a class="back" href="./?lang=ru#reports">← К материалам</a>
+  </div></header>
+  <main class="wrap">
+    <nav class="tabs" aria-label="Материалы"><a href="roadmap.html">План работ</a><a href="backlog.html" aria-current="page">Задачи</a><a href="comparison.html">Возможности</a><a href="audit.html">Аудит</a></nav>
+    <h1>50 открытых задач форка</h1>
+    <div class="columns">
+      <nav class="toc" aria-label="Содержание">
+        <b>Содержание</b>
+        <a href="#section-1">A · состояние и экран</a>
+        <a href="#section-2">B · решения человека</a>
+        <a href="#section-3">C · ревью и PR</a>
+        <a href="#section-4">D · очередь и время</a>
+        <a href="#section-5">Проверки перед автономными действиями</a>
+        <a href="#section-6">Инфраструктура и надёжность</a>
+        <a href="#section-7">Отдельный бэклог</a>
+      </nav>
+      <article>
+<p><a href="roadmap.html">Порядок реализации и 6 PR</a> · Срез 22 декабря 2026 г., 01:23 UTC. Каждая задача включена один раз по основному направлению. Буквы A–D обозначают направления работы. Независимую проверку E берёт отдельный исполнитель внутри первого направления.</p>
+<h2 id="section-1">A · состояние и экран</h2>
+<p>Начать сразу. <a href="https://github.com/axisrow/agent-orchestrator/issues/496">#496</a>/<a href="https://github.com/axisrow/agent-orchestrator/issues/497">#497</a> поставляют факты о лимитах для <a href="https://github.com/axisrow/agent-orchestrator/issues/511">#511</a> и безопасных пауз <a href="https://github.com/axisrow/agent-orchestrator/issues/512">#512</a>. <a href="https://github.com/axisrow/agent-orchestrator/issues/527">#527</a> измеряет и ускоряет запуск. Разделить изменения lifecycle и измерения, чтобы не править один редуктор в нескольких ветках.</p>
+<ul>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/511">#511</a> Ожидание гейта или результата теста отображается как Idle</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/534">#534</a> «Обзор» как основной экран AO — запуск группы задач и итог без боковой панели</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/530">#530</a> Automate verification of AO worker-state detection across PTY and tmux</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/528">#528</a> После сброса квоты воркер, остановленный на 429, выглядит как Idle</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/489">#489</a> хуки AO отбивают 5-секундный дедлайн на activity POST: ~3000 таймаутов за сутки, сборка с #456 не помогла</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/496">#496</a> 429: различать лимит запросов, исчерпание квоты и недоступную модель</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/497">#497</a> Quota inventory misses a visible Claude Code 429/1302 in an AO worker</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/508">#508</a> Упавший спавн и упавший откат оставляют сессию-призрак: вечный спиннер, «Needs you», недокачанный worktree</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/527">#527</a> Ускорить запуск воркера: от запроса до первого рабочего события</li>
+</ul>
+<h2 id="section-2">B · решения человека</h2>
+<p>Начать со структурированных вопросов. Повторно проверить доставку и навигацию. Короткий всплеск ожидания сам по себе не доказывает участие человека.</p>
+<ul>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/505">#505</a> «Needs you» только для работы человека: убрать ci_failed, changes_requested, commented; обозначить unknown_error</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/535">#535</a> «Обзор» — отвечать на вопросы и запросы разрешений из общей очереди</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/453">#453</a> needs_input мятится на флейпах waiting_input активной codex-сессии — колокольчик перманентно горит</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/457">#457</a> codex: PermissionRequest при approvals_reviewer=auto_review мятит фейковый needs_input (waiting_input на 2-20 c)</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/447">#447</a> Повторная доставка уже отвеченного сообщения: дубликаты на пути промпт-доставки</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/406">#406</a> Needs-your-input notification for a projectless session navigates to a route that does not exist</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/533">#533</a> Fix the producers of broken navigation links and log the cause</li>
+</ul>
+<h2 id="section-3">C · ревью и PR</h2>
+<p>Параллельно с A/B. <a href="https://github.com/axisrow/agent-orchestrator/issues/501">#501</a>/<a href="https://github.com/axisrow/agent-orchestrator/issues/502">#502</a> вести на одном наборе тестов застрявшего ревью. <a href="https://github.com/axisrow/agent-orchestrator/issues/385">#385</a> — достоверность CI. <a href="https://github.com/axisrow/agent-orchestrator/issues/436">#436</a> нужна для автоматического выхода из draft, не для показа сводки.</p>
+<ul>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/536">#536</a> «Обзор» — краткая сводка ревью без диффов для управления десятками воркеров</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/514">#514</a> После «AO review: changes requested» и нового пуша Merge остаётся зелёным: карточка показывает «outdated», повторное ревью не запускается</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/501">#501</a> AO review stays running after Claude Code stops on a GLM 429/1308</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/502">#502</a> фантомное «AO review: running» на 16 часов: прогон на голове PR создан в running и висит, пока сессию не откроют</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/504">#504</a> «Needs you» на полностью очищенной сессии: статус commented держат неразрешённые нити AO-ревьюера, включая outdated, после его же approved</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/402">#402</a> Recover uncertain GitHub review publication without rerunning the review</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/407">#407</a> Automatically reconcile and retry timed-out GitHub review publications</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/385">#385</a> PR CI: stale failing check-runs keep a receipt-published PR shown as 'Checks failing / Not mergeable yet' (rerun replays the event snapshot, first publish failed silently)</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/387">#387</a> PR card: the checking readiness row renders as a static verdict dot — process state looks broken while waiting</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/436">#436</a> Сессия готова → PR остаётся DRAFT: машины и действия перевода draft→ready не существует</li>
+</ul>
+<h2 id="section-4">D · очередь и время</h2>
+<p>Начать с первой зависимости и фиксированного идентификатора запуска. <a href="https://github.com/axisrow/agent-orchestrator/issues/506">#506</a> вести отдельно после согласования времени старта и пауз. <a href="https://github.com/axisrow/agent-orchestrator/issues/507">#507</a> пока обсуждение, не назначать автоматически.</p>
+<ul>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/512">#512</a> Очередь воркеров</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/506">#506</a> Worker time budgets, plan vs. actual, and overrun checkpoints</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/507">#507</a> Show what triggered each worker turn</li>
+</ul>
+<h2 id="section-5">Проверки перед автономными действиями</h2>
+<p>Тесты и запуск QA вручную можно вести сейчас. Исполнение с изменением состояния — только по своим правилам допуска. <a href="https://github.com/axisrow/agent-orchestrator/issues/524">#524</a> не является разрешением на merge.</p>
+<ul>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/524">#524</a> QA-агент для приемки PR по пользовательским сценариям</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/531">#531</a> Test the required review gate before allowing unattended ao pr merge in Claude Code</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/532">#532</a> Guard automatic worker archiving: require confirmed Idle and no open PRs</li>
+</ul>
+<h2 id="section-6">Инфраструктура и надёжность</h2>
+<p><a href="https://github.com/axisrow/agent-orchestrator/issues/378">#378</a> и <a href="https://github.com/axisrow/agent-orchestrator/issues/444">#444</a> поддерживают CI. <a href="https://github.com/axisrow/agent-orchestrator/issues/428">#428</a>/<a href="https://github.com/axisrow/agent-orchestrator/issues/422">#422</a> важны при сбоях SCM. Для ночной работы <a href="https://github.com/axisrow/agent-orchestrator/issues/411">#411</a> идёт отдельно: согласовать окружение <a href="https://github.com/axisrow/agent-orchestrator/issues/420">#420</a> и установку <a href="https://github.com/axisrow/agent-orchestrator/issues/419">#419</a>, затем подключение GUI <a href="https://github.com/axisrow/agent-orchestrator/issues/421">#421</a>. Не блокировать этим первую локальную версию.</p>
+<ul>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/368">#368</a> Бутылочные горлышки AO: какое звено сейчас самое медленное и что ускорять</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/378">#378</a> renderer-smoke: нестабильные T0-чаты (chat-agent-switch, chat-attachment-open) + ECONNREFUSED-шум от SSE уведомлений</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/444">#444</a> Оптимизация тестов и CI: движок-скью ветка/merge-ref, workflow_dispatch, длинные сьюиты, flake-семейство, ENOSPC</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/491">#491</a> Compare upstream fixes for the fork's recurring problems and find changes lost during sync</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/428">#428</a> Пин HTTP/1 без ALPN — GitHub рвёт соединения после первого запроса, все SCM-вызовы демона EOF</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/422">#422</a> Retry с backoff для юзер-акций во флап-окно прокси (claim-pr, пре-мерж refresh)</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/411">#411</a> Daemon-first: демон должен штатно жить без GUI — headless-запуск, детерминированное окружение, наблюдаемость активного SCM-слоя</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/419">#419</a> ao service install/uninstall/status — сервисный профиль (launchd/systemd) и переживание перезагрузки</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/420">#420</a> Детерминированное окружение headless/сервисных стартов демона</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/421">#421</a> GUI как опциональный зритель сервис-владельного демона (attach без подмены)</li>
+</ul>
+<h2 id="section-7">Отдельный бэклог</h2>
+<p>Диагностика, CLI, SSH, переключение моделей, Зодчий и MCP не являются обязательными зависимостями трёх новых задач. Для <a href="https://github.com/axisrow/agent-orchestrator/issues/535">#535</a> не требуется перенос всего <a href="https://github.com/axisrow/agent-orchestrator/issues/493">#493</a>.</p>
+<ul>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/473">#473</a> Показывать читаемый номер воркера в боковом списке</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/474">#474</a> Показывать харнес, модель и effort в <code>ao session ls</code></li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/490">#490</a> Remove <code>ao ps</code>; add read-only orphan diagnostics to <code>ao session top</code></li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/493">#493</a> Port ao send --wait --json from upstream</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/494">#494</a> Проверить обмен сообщениями между двумя AO по SSH без облака</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/510">#510</a> Горячее переключение модели живой сессии через CLI (ao session set-model)</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/523">#523</a> Нативный режим Зодчего в AO на Go: сначала Codex, затем Claude Code</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/470">#470</a> AO MCP-сервер: подключить агента к экрану AO (скриншоты и состояние сессий)</li>
+</ul>
+      </article>
+    </div>
+  </main>
+  <footer class="wrap"><a href="./?lang=ru#demo">← Смотреть демо</a><a href="#top">Наверх ↑</a></footer>
+</body>
+</html>

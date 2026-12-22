@@ -1,0 +1,227 @@
+@font-face {
+  font-family: Geist;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(geist-latin.woff2) format("woff2");
+}
+@font-face {
+  font-family: Geist;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(geist-cyrillic.woff2) format("woff2");
+  unicode-range: U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
+}
+:root {
+  --ink: #131925;
+  --body: #485366;
+  --muted: #5e687b;
+  --line: #dce1ea;
+  --blue: #2b52e6;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font: 16px/1.58 Geist, "Segoe UI", sans-serif;
+  color: var(--ink);
+  scroll-padding-top: 24px;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body, figure, h1, h2, h3, p, ol { margin: 0 }
+a { color: inherit; text-decoration: none }
+a:hover { color: var(--blue); text-decoration: underline; text-underline-offset: .22em }
+button { font: inherit; color: inherit; background: none; padding: 0; border: 0; cursor: pointer }
+:focus-visible { outline: 3px solid #ee7827; outline-offset: 4px }
+.wrap { width: min(89%, 1320px); margin-inline: auto }
+.mast { border-bottom: 1px solid var(--line); background: white }
+.bar, .brand, .github, .menu, .languages, .actions, .play, figcaption, .head, footer, .tabs {
+  display: flex;
+  align-items: center;
+}
+.bar { min-height: 78px; gap: clamp(20px, 2.4vw, 42px); font-size: 15px; font-weight: 530 }
+.brand { gap: 12px; font-size: 21px; font-weight: 660; letter-spacing: -.045em; margin-right: auto }
+.brand:hover, .github:hover { text-decoration: none }
+.menu { gap: 30px; color: var(--body) }
+.github { gap: 8px }
+.languages { border-left: 1px solid var(--line); padding-left: 22px; gap: 1px }
+.languages button { padding: 5px 8px; border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--muted) }
+.languages [aria-pressed=true] { color: var(--blue); background: #eaf0ff }
+.languages button:hover { color: var(--blue) }
+
+#demo {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background: radial-gradient(ellipse at 83% 30%, #dde6ff, transparent 56%), linear-gradient(#fbfcff, #f8faff);
+}
+#demo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(#8ba4e58c 1px, transparent 1.2px) center / 15px 15px;
+  mask-image: radial-gradient(ellipse 52% 64% at 86% 30%, #000 10%, transparent 98%);
+  z-index: -1;
+}
+.hero { display: grid; grid-template-columns: 39fr 61fr; gap: 4%; align-items: center; padding-block: clamp(54px, 5.2vw, 88px) 48px }
+.eyebrow {
+  display: flex; align-items: center; gap: 11px;
+  font: 600 13px/1.3 var(--mono); letter-spacing: .09em; color: var(--blue); text-transform: uppercase;
+}
+.eyebrow::before { content: ""; height: 2px; width: 28px; background: currentColor }
+h1, h2, h3 { font-weight: 620; line-height: 1.1; text-wrap: balance }
+h1 { margin: 21px 0; font-size: clamp(44px, 5.25vw, 78px); font-weight: 650; letter-spacing: -.044em; line-height: 1.03 }
+:lang(ru) h1 { letter-spacing: -.032em }
+h1 span:last-child { color: var(--blue) }
+.intro p { max-width: 39ch; color: var(--body); font-size: clamp(16px, 1.32vw, 20px); letter-spacing: -.015em }
+.actions { margin-top: 32px; gap: clamp(14px, 1.8vw, 28px); font-size: 15px; font-weight: 570 }
+.play {
+  gap: 10px; height: 52px; padding: 0 20px; border-radius: 10px;
+  color: white; background: var(--blue); box-shadow: 0 3px 6px #2247d021;
+}
+.play:hover { color: white; background: #1d40c5; text-decoration: none }
+.play small { padding-left: 13px; margin-left: 3px; border-left: 1px solid #ffffff73; font: 14px/1.25 var(--mono) }
+.screen {
+  position: relative; border-radius: 16px; background: #121317; overflow: hidden;
+  box-shadow: 0 20px 46px -14px #25386445, 0 2px 6px #2c426629;
+}
+video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9 }
+.cover { display: grid; place-items: center; position: absolute; inset: 0; width: 100%; height: 100% }
+.cover:focus-visible { outline-offset: -5px; border-radius: inherit }
+.cover svg { width: 74px; height: 74px; padding: 21px; border-radius: 50%; color: var(--blue); background: #fff; box-shadow: 0 4px 26px #0005 }
+.cover:hover svg { color: white; background: var(--blue) }
+figcaption { justify-content: space-between; gap: 12px; color: var(--muted); font-size: 13px; margin-top: 17px }
+figcaption > span::before { content: ""; display: inline-block; border-radius: 50%; width: 8px; height: 8px; margin-right: 8px; background: #ec882d }
+figcaption a { font-weight: 550; color: var(--body) }
+.chapters { display: grid; grid-template-columns: repeat(8, 1fr); font-size: 15px; font-weight: 550 }
+.chapters button { position: relative; padding: 24px 6px 6px 0; text-align: left; letter-spacing: -.012em; border-top: 2px solid #ced6e9 }
+.chapters button::before {
+  content: ""; width: 10px; height: 10px; border-radius: 50%; background: #adbad2;
+  position: absolute; top: -6px; left: 0; box-shadow: 0 0 0 4px #f8faff;
+}
+.chapters time { display: block; font: 13px/1.4 var(--mono); color: var(--muted); margin-bottom: 4px }
+.chapters button:is(:hover, [aria-current]), .chapters button:is(:hover, [aria-current]) time { color: var(--blue); border-color: var(--blue) }
+.chapters button:is(:hover, [aria-current])::before { background: var(--blue); box-shadow: 0 0 0 5px #dce5ff }
+.transcript { color: var(--muted); font-size: 14px; padding-block: 22px 30px }
+summary { cursor: pointer; width: fit-content }
+summary:hover { color: var(--blue) }
+.transcript p { max-width: 84ch; margin-top: 14px; color: var(--body); font-size: 16px }
+
+.section { padding-block: clamp(42px, 4.7vw, 76px); border-bottom: 1px solid var(--line) }
+.head, footer { justify-content: space-between; flex-wrap: wrap; gap: 14px }
+.head { margin-bottom: 32px }
+h2 { font-size: clamp(30px, 3vw, 44px); letter-spacing: -.038em }
+h3 { font-size: 21px; letter-spacing: -.035em; line-height: 1.3 }
+.stamp, .head a { font-size: 14px; color: var(--muted) }
+.head a, .features a, .steps a { font-weight: 550; color: var(--blue) }
+.features, .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4% }
+.features h3 { display: flex; gap: 10px; align-items: center }
+.features h3::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: #11a173 }
+.features > :nth-child(2) h3::before { background: #4a70f3 }
+.features > :nth-child(3) h3::before { background: #ef9436 }
+.section p { margin: 12px 0; color: var(--body) }
+.features a, .steps a { font: 14px var(--mono); margin-right: 9px }
+.section .lead { max-width: 73ch; font-size: 18px; margin-top: -12px }
+.steps { list-style: none; padding: 0; margin-top: 40px; grid-template-columns: repeat(4,1fr); gap: 3%; counter-reset: stage }
+.steps li { display: flex; flex-direction: column; border-top: 1px solid var(--line); padding-top: 20px }
+.steps li::before { counter-increment: stage; content: "0" counter(stage); font: 15px var(--mono); color: var(--blue); margin-bottom: 18px }
+.steps div { margin-top: auto }
+.reports { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5% }
+.reports a { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 24px 0; border-top: 1px solid var(--line) }
+.reports b { font-size: 20px; font-weight: 600; letter-spacing: -.03em }
+.reports span { grid-row: 2; color: var(--muted); margin-top: 4px }
+.reports a::after { content: "→"; font-size: 26px; grid-area: 1 / 2 / 3; color: var(--blue) }
+.reports a:hover { text-decoration: none }
+footer { padding: 32px 0; font-size: 14px; color: var(--muted) }
+
+/* Technical reports */
+.tabs { flex-wrap: wrap; gap: 10px 24px; padding-top: 36px; font-size: 15px; font-weight: 550; color: var(--muted) }
+.tabs a[aria-current] { color: var(--blue); text-decoration: underline; text-underline-offset: 6px }
+.report h1 { font-size: clamp(34px, 4.2vw, 64px); margin: 38px 0; overflow-wrap: anywhere }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) 235px; gap: 5%; align-items: start; padding-bottom: 50px }
+.toc { display: grid; gap: 12px; grid-column: 2; position: sticky; top: 26px; font-size: 14px; line-height: 1.45; color: var(--body) }
+.toc b { color: var(--ink) }
+article { grid-area: 1 / 1; overflow-wrap: anywhere; color: #333f53; font-size: 17px; line-height: 1.7 }
+article > p:first-child { color: var(--muted); font-size: 15px }
+article :is(p, ol, ul, li) { margin: 0 0 1em }
+article :is(ul, ol) { padding-left: 1.4em }
+article :is(strong,h2) { color: var(--ink) }
+article h2 { font-size: clamp(25px,2.1vw,34px); margin: 44px 0 22px; padding-top: 24px; border-top: 1px solid var(--line); letter-spacing: -.035em }
+article a { color: #204cd2; text-decoration: underline; text-decoration-color: #b7c8fa; text-underline-offset: .18em }
+article a:hover { text-decoration-color: currentColor }
+article code { font: .9em var(--mono); background: #eef2fa; padding: 1px 5px; border-radius: 3px }
+table { border-collapse: collapse; width: 100%; margin-bottom: 1.5em; font-size: 15px; line-height: 1.55 }
+th, td { padding: 14px; border: 1px solid var(--line); text-align: left; vertical-align: top }
+th { overflow-wrap: normal; background: #f0f4fe; font-weight: 600 }
+td:first-child { font-weight: 520; min-width: 76px }
+.report footer { border-top: 1px solid var(--line) }
+
+@media (max-width: 1100px) {
+  .wrap { width: 92% }
+  .menu { gap: 18px }
+  .hero { gap: 3%; grid-template-columns: 41fr 59fr }
+  .actions { margin-top: 24px; font-size: 14px }
+  .play { padding: 0 14px; gap: 7px; height: 48px }
+  .chapters { font-size: 14px }
+  .columns { display: flex; flex-direction: column; gap: 26px }
+  .toc { position: static; display: flex; flex-wrap: wrap; gap: 8px 18px }
+  .toc a { color: var(--blue) }
+  article { width: 100% }
+}
+@media (max-width: 880px) {
+  .bar { flex-wrap: wrap; padding-top: 16px }
+  .menu { width: 100%; order: 1; padding-bottom: 14px; gap: 30px; font-size: 14px }
+  .report .bar { padding-block: 14px }
+  .wrap { width: min(91%, 720px) }
+  .bar { min-height: 68px; gap: 16px }
+  .brand { font-size: 19px }
+  .languages { border: 0; padding: 0 }
+  .hero { grid-template-columns: 1fr; gap: 32px; padding-block: 40px }
+  h1 { font-size: clamp(46px,8.5vw,68px); margin: 16px 0 }
+  .intro p { max-width: 56ch; font-size: 17px }
+  .chapters { grid-template-columns: repeat(4,1fr); row-gap: 22px }
+  .chapters button { padding-top: 14px }
+  .features { grid-template-columns: 1fr; gap: 24px }
+  .features p { margin: 6px 0 }
+  .steps { grid-template-columns: 1fr 1fr; gap: 28px }
+  .reports { grid-template-columns: 1fr }
+  .head { margin-bottom: 24px }
+}
+@media (max-width: 700px) {
+  table, tbody, tr, td { display: block }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  tr { margin: 18px 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden }
+  td { text-align: left !important; border: 0; padding: 10px 14px 14px }
+  td:first-child { background: #f0f4fe }
+  td::before { content: attr(data-label); display: block; font-weight: 620; font-size: 13px; color: var(--muted); margin-bottom: 3px }
+  article { font-size: 16px }
+}
+@media (max-width: 560px) {
+  .bar, .brand { gap: 9px }
+  .brand { font-size: 17px }
+  .brand img { width: 24px; height: 24px }
+  .github span { display: none }
+  .languages button { padding: 8px 6px }
+  #demo::before { opacity: .46 }
+  .eyebrow { font-size: 12px }
+  h1 { font-size: min(13.2vw, 62px) }
+  .screen { border-radius: 9px }
+  .cover svg { width: 54px; height: 54px; padding: 15px }
+  figcaption { font-size: 12px; gap: 8px; margin-top: 12px }
+  figcaption a { flex-shrink: 0 }
+  .chapters { grid-template-columns: 1fr 1fr; font-size: 14px; row-gap: 18px }
+  .chapters time { font-size: 12px }
+  .actions { flex-wrap: wrap; gap: 16px }
+  .play small { padding-left: 8px }
+  .steps { grid-template-columns: 1fr }
+  .steps li::before { margin-bottom: 8px }
+  .reports span { font-size: 15px }
+  .report .bar { flex-wrap: wrap; padding: 13px 0 }
+  .back { font-size: 13px }
+  .tabs { gap: 8px 15px; font-size: 14px }
+  .report h1 { margin: 26px 0 }
+}
+@media print {
+  .mast, .tabs, .toc, footer, .cover, .actions, .chapters { display: none }
+  .wrap { width: 100% }
+  .columns, .hero { display: block }
+  tr, li, figure { break-inside: avoid }
+  h2 { break-after: avoid }
+}

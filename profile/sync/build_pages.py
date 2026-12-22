@@ -36,6 +36,19 @@ PUBLIC_FILES = (
     "favicon.svg",
     "og.png",
     "mandelbrot-proof-fallback.jpg",
+    "ao/index.html",
+    "ao/overview.css",
+    "ao/overview.js",
+    "ao/mark.svg",
+    "ao/overview.mp4",
+    "ao/overview.jpg",
+    "ao/geist-latin.woff2",
+    "ao/geist-cyrillic.woff2",
+    "ao/OFL.txt",
+    "ao/roadmap.html",
+    "ao/backlog.html",
+    "ao/comparison.html",
+    "ao/audit.html",
 )
 
 VENDORED_DEMOSCENE_FILES = (
@@ -76,7 +89,7 @@ ALLOWED_ARTIFACT_FILES = (
     *CASE_ASSET_FILES,
     *SKIN_ASSET_FILES,
 )
-ALLOWED_ARTIFACT_DIRS = ("assets", "assets/demoscene", "assets/cases", "assets/skins")
+ALLOWED_ARTIFACT_DIRS = ("ao", "assets", "assets/demoscene", "assets/cases", "assets/skins")
 
 
 def _resolve_canonical(site_root: Path) -> Path:

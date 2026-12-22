@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>В каком порядке внедрять «Обзор» · Agent Orchestrator</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="overview.css">
+</head>
+<body class="report">
+  <header class="mast"><div class="wrap bar">
+    <a class="brand" href="./?lang=ru"><img src="mark.svg" width="30" height="30" alt=""> Agent Orchestrator</a>
+    <a class="back" href="./?lang=ru#reports">← К материалам</a>
+  </div></header>
+  <main class="wrap">
+    <nav class="tabs" aria-label="Материалы"><a href="roadmap.html" aria-current="page">План работ</a><a href="backlog.html">Задачи</a><a href="comparison.html">Возможности</a><a href="audit.html">Аудит</a></nav>
+    <h1>В каком порядке внедрять «Обзор»</h1>
+    <div class="columns">
+      <nav class="toc" aria-label="Содержание">
+        <b>Содержание</b>
+        <a href="#section-1">Три продуктовые задачи</a>
+        <a href="#section-2">Первый параллельный заход</a>
+        <a href="#section-3">Точки приёмки</a>
+        <a href="#section-4">Что делать с открытыми PR</a>
+        <a href="#section-5">Что не начинать заново</a>
+        <a href="#section-6">Что не покрыто одной открытой задачей</a>
+      </nav>
+      <article>
+<p>Срез на 22 декабря 2026 года, 01:23 UTC. <a href="https://github.com/axisrow/agent-orchestrator/commit/8a8c47cb07fb3160aa3da30c467698670e3ca1e2">Основная ветка</a> · <a href="https://github.com/axisrow/agent-orchestrator/tree/8befa46a83d811c9a1b9dd872f391656210a394b/frontend/e2e/overview-demo">Прототип</a>. Проверены 50 открытых задач и 6 PR. На момент чтения GitHub не вернул ни одной формальной связи blockedBy, parent или subIssues у открытых задач. Ниже — предлагаемые зависимости по коду и критериям приёмки. Сроки и назначения в GitHub не менялись.</p>
+<p><a href="backlog.html">Все 50 задач по направлениям</a> · <a href="audit.html">Аудит 15 проблем</a></p>
+<p><strong>Первый полезный выпуск</strong> — пользователь видит, кто работает, у кого есть вопрос и какие замечания уже обрабатываются. Можно ответить, не покидая «Обзор». Для этого не требуется очередь запуска десяти новых воркеров.</p>
+<p><strong>Следующий выпуск</strong> — создать и одобрить план, увидеть выполнение и итог группы после перезапуска. Основная зависимость здесь — очередь <a href="https://github.com/axisrow/agent-orchestrator/issues/512">#512</a>. Начать её стоит одновременно с работой над статусами.</p>
+<h2 id="section-1">Три продуктовые задачи</h2>
+<table>
+<thead>
+<tr>
+<th>Задача</th>
+<th>Можно начать сразу</th>
+<th>Что необходимо для выпуска</th>
+<th>Чего ждать не надо</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="Задача"><a href="https://github.com/axisrow/agent-orchestrator/issues/534">#534</a> · основной экран</td>
+<td data-label="Можно начать сразу">Каркас с закрытой панелью, вход в New task, выбор проекта, сохранение фильтров, переход к сессии и обратно.</td>
+<td data-label="Что необходимо для выпуска">Для счётчиков — <a href="https://github.com/axisrow/agent-orchestrator/issues/511">#511</a>. Для запуска группы — сохраняемый план и связь задачи с воркером из <a href="https://github.com/axisrow/agent-orchestrator/issues/512">#512</a>. Для итогов — подтверждённые результаты по критериям задач.</td>
+<td data-label="Чего ждать не надо">Базовый экран не зависит от <a href="https://github.com/axisrow/agent-orchestrator/issues/535">#535</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/536">#536</a> или автономного слияния. Полный сценарий из ролика включает обе панели.</td>
+</tr>
+<tr>
+<td data-label="Задача"><a href="https://github.com/axisrow/agent-orchestrator/issues/535">#535</a> · вопросы</td>
+<td data-label="Можно начать сразу">Отдельный список и форма на уже доступных запросах Chat. В тестах один выбор и один текстовый ответ.</td>
+<td data-label="Что необходимо для выпуска">Согласовать с <a href="https://github.com/axisrow/agent-orchestrator/issues/505">#505</a>, что требует человека. Нужна проверка актуальности запроса, защита от дублей и подтверждение доставки. Для переходов к TUI и сессиям без проекта проверить <a href="https://github.com/axisrow/agent-orchestrator/issues/406">#406</a> и <a href="https://github.com/axisrow/agent-orchestrator/issues/533">#533</a>. Для общей очереди отсеять ложные запросы из <a href="https://github.com/axisrow/agent-orchestrator/issues/453">#453</a> и <a href="https://github.com/axisrow/agent-orchestrator/issues/457">#457</a>.</td>
+<td data-label="Чего ждать не надо">Новая очередь <a href="https://github.com/axisrow/agent-orchestrator/issues/512">#512</a>, CLI <a href="https://github.com/axisrow/agent-orchestrator/issues/493">#493</a> и сводка <a href="https://github.com/axisrow/agent-orchestrator/issues/536">#536</a> не нужны. Не требуется ждать закрытия всей <a href="https://github.com/axisrow/agent-orchestrator/issues/505">#505</a>.</td>
+</tr>
+<tr>
+<td data-label="Задача"><a href="https://github.com/axisrow/agent-orchestrator/issues/536">#536</a> · ревью без диффов</td>
+<td data-label="Можно начать сразу">Показать по PR риск, ответственного, следующий шаг и необходимость действия. Использовать текущие сведения о ревью.</td>
+<td data-label="Что необходимо для выпуска">Актуальность вердикта по URL и SHA — <a href="https://github.com/axisrow/agent-orchestrator/issues/514">#514</a>. Различать запущенное, зависшее и не подтверждённое ревью — <a href="https://github.com/axisrow/agent-orchestrator/issues/501">#501</a>/<a href="https://github.com/axisrow/agent-orchestrator/issues/502">#502</a>. Для «получил» и «исправляет» нужно отдельное доказательство доставки и связанной работы. Для массового списка нужен ограниченный по числу запросов способ чтения.</td>
+<td data-label="Чего ждать не надо">Отдельная сводка не зависит от реализации ответов <a href="https://github.com/axisrow/agent-orchestrator/issues/535">#535</a>. QA, автослияние и архивирование не блокируют режим чтения.</td>
+</tr>
+</tbody></table>
+<h3>Где есть зависимости, а где просто общие файлы</h3>
+<ul>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/511">#511</a> → достоверные счётчики для <a href="https://github.com/axisrow/agent-orchestrator/issues/534">#534</a>. <strong>Не требуется</strong> сначала завершать весь аудит <a href="https://github.com/axisrow/agent-orchestrator/issues/530">#530</a>. Это независимая проверка детектора, которую следует использовать для приёмки. При отсутствии данных нужен статус «неизвестно».</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/505">#505</a> → правила попадания в очередь <a href="https://github.com/axisrow/agent-orchestrator/issues/535">#535</a> и эскалации из <a href="https://github.com/axisrow/agent-orchestrator/issues/536">#536</a>. Согласовать один критерий. Если автоматике есть что делать и подтверждена доставка, человеку не нужен сигнал. Если нужно решение, показать один актуальный вопрос. Сама <a href="https://github.com/axisrow/agent-orchestrator/issues/505">#505</a> пока имеет статус предложения.</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/514">#514</a> → достоверное «одобрено» в <a href="https://github.com/axisrow/agent-orchestrator/issues/536">#536</a>, запуск QA на текущем коммите <a href="https://github.com/axisrow/agent-orchestrator/issues/524">#524</a> и возможность доказать безопасное слияние в <a href="https://github.com/axisrow/agent-orchestrator/issues/531">#531</a>. Проверки отрицательных случаев можно писать сразу. <a href="https://github.com/axisrow/agent-orchestrator/issues/536">#536</a> не должна сама разрешать merge.</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/512">#512</a> → запуск и восстановление группы <a href="https://github.com/axisrow/agent-orchestrator/issues/534">#534</a>. В обратную сторону очередь не зависит от готовности экрана. <a href="https://github.com/axisrow/agent-orchestrator/issues/512">#512</a> должна передавать подтверждённое условие ожидания в <a href="https://github.com/axisrow/agent-orchestrator/issues/511">#511</a>, а не угадывать его по Idle. Согласовать этот минимум до параллельной разработки.</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/530">#530</a> + надёжное подтверждение Idle + полный и свежий список связанных PR → допуск к безопасной автоматизации <a href="https://github.com/axisrow/agent-orchestrator/issues/532">#532</a>. Предварительный отчёт можно сделать параллельно. <a href="https://github.com/axisrow/agent-orchestrator/issues/531">#531</a> и <a href="https://github.com/axisrow/agent-orchestrator/issues/532">#532</a> не образуют обязательную цепь. Слияние может выполнить человек, а воркер без PR тоже может быть кандидатом.</li>
+<li><a href="https://github.com/axisrow/agent-orchestrator/issues/524">#524</a> → итог <a href="https://github.com/axisrow/agent-orchestrator/issues/534">#534</a> только для задач, где QA явно обязателен. <a href="https://github.com/axisrow/agent-orchestrator/issues/506">#506</a> добавляет бюджеты, <a href="https://github.com/axisrow/agent-orchestrator/issues/507">#507</a> — происхождение хода. Ни одна из них не нужна для первого запуска двух зависимых задач.</li>
+</ul>
+<h2 id="section-2">Первый параллельный заход</h2>
+<table>
+<thead>
+<tr>
+<th>Поток</th>
+<th>Первая поставка</th>
+<th>Проверка перед объединением</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="Поток">A · состояние и общий экран</td>
+<td data-label="Первая поставка">Согласовать <a href="https://github.com/axisrow/agent-orchestrator/pull/500">PR #500</a> с <a href="https://github.com/axisrow/agent-orchestrator/issues/511">#511</a>. Единая классификация и базовый каркас <a href="https://github.com/axisrow/agent-orchestrator/issues/534">#534</a>. Один владелец изменений в OverviewPage.</td>
+<td data-label="Проверка перед объединением">Работающий воркер с готовым PR остаётся Working. Архив и оркестраторы не входят в итог. Нет сигнала — не Idle. Выбор скрытого проекта не попадает в массовую операцию.</td>
+</tr>
+<tr>
+<td data-label="Поток">B · действия человека</td>
+<td data-label="Первая поставка"><a href="https://github.com/axisrow/agent-orchestrator/issues/505">#505</a> + <a href="https://github.com/axisrow/agent-orchestrator/issues/535">#535</a>. Два реальных структурированных вопроса Chat, ответ по идентификатору запроса. Для неподтверждённого TUI — безопасный переход.</td>
+<td data-label="Проверка перед объединением">Из ста сессий видны два вопроса. Сортировка, повторный клик, закрытие в другой вкладке и перезапуск не отправляют ответ не тому воркеру или дважды.</td>
+</tr>
+<tr>
+<td data-label="Поток">C · ревью</td>
+<td data-label="Первая поставка">Проверить <a href="https://github.com/axisrow/agent-orchestrator/pull/469">PR #469</a>, воспроизвести <a href="https://github.com/axisrow/agent-orchestrator/issues/514">#514</a>, затем <a href="https://github.com/axisrow/agent-orchestrator/issues/501">#501</a>/<a href="https://github.com/axisrow/agent-orchestrator/issues/502">#502</a>. Параллельно собирать компактную строку <a href="https://github.com/axisrow/agent-orchestrator/issues/536">#536</a> на тестовых данных.</td>
+<td data-label="Проверка перед объединением">После замечания и нового push старое одобрение не засчитывается. Новый запуск не дублируется. «AO одобрил» и «GitHub разрешил» отображаются раздельно.</td>
+</tr>
+<tr>
+<td data-label="Поток">D · план и исполнение</td>
+<td data-label="Первая поставка"><a href="https://github.com/axisrow/agent-orchestrator/pull/520">PR #520</a> → <a href="https://github.com/axisrow/agent-orchestrator/issues/512">#512</a>. Сначала один проект, A → B, одно явное подтверждение плана. Затем лимиты хоста, аккаунта, тяжёлых тестов и пауза по квоте.</td>
+<td data-label="Проверка перед объединением">После рестарта B стартует только один раз и только после выполнения критерия A. При требовании merge зелёного CI недостаточно.</td>
+</tr>
+<tr>
+<td data-label="Поток">E · независимая проверка</td>
+<td data-label="Первая поставка"><a href="https://github.com/axisrow/agent-orchestrator/issues/530">#530</a>, проверка продолжительных ходов и изменений <a href="https://github.com/axisrow/agent-orchestrator/issues/528">#528</a>. Замеры доставки <a href="https://github.com/axisrow/agent-orchestrator/issues/489">#489</a> и времени запуска <a href="https://github.com/axisrow/agent-orchestrator/issues/527">#527</a>.</td>
+<td data-label="Проверка перед объединением">Сопоставить независимые сигналы с данными AO. Зафиксировать случаи без доказательств отдельно. Не посылать рабочим агентам команды.</td>
+</tr>
+</tbody></table>
+<p><strong>Если свободны только три исполнителя</strong>, начать A, C и D. В A сразу выделить место и договориться о данных для B. Первого освободившегося исполнителя направить на <a href="https://github.com/axisrow/agent-orchestrator/issues/535">#535</a>. Минимальные контрольные сценарии E входят в приёмку A и C с первого дня.</p>
+<p><strong>Разделение кода.</strong> Экран и его тесты объединяет A. B и C отдают самостоятельные компоненты и тесты. До начала работы согласовать три общих объекта — состояние воркера и причина ожидания, адресованный вопрос с версией, результат ревью по PR и SHA. Для группы нужен постоянный идентификатор запуска и связь задач с сессиями. После каждого изменения API регенерировать OpenAPI и типы на актуальной базе. Не переносить демоветку целиком — <a href="https://github.com/axisrow/agent-orchestrator/blob/8befa46a83d811c9a1b9dd872f391656210a394b/frontend/e2e/overview-demo/scene.ts">сценарий</a> подставляет события по времени.</p>
+<h2 id="section-3">Точки приёмки</h2>
+<ol>
+<li><strong>Наблюдение.</strong> Строки, счётчики и фильтры сходятся на одном наборе. Причины ожиданий исчезают после снятия условия. Важная регрессия — в <a href="https://github.com/axisrow/agent-orchestrator/blob/8a8c47cb07fb3160aa3da30c467698670e3ca1e2/backend/internal/observe/activity/observer.go#L208">наблюдателе</a> остался часовой порог от начала состояния. До автодействий повторить на текущем main сценарии 59/60/61 минут со свежим сигналом инструмента. <a href="audit.html#priority">Результаты диагностики</a>.</li>
+<li><strong>Управление по исключениям.</strong> Из «Обзора» можно ответить и увидеть подтверждение приёма. Карточка ревью отвечает на три вопроса — какой риск, кто действует, нужен ли человек. Отправка запроса не доказывает его принятия. Встроенный дифф не требуется. Проверить <a href="https://github.com/axisrow/agent-orchestrator/issues/535">#535</a> и <a href="https://github.com/axisrow/agent-orchestrator/issues/536">#536</a> вместе с <a href="https://github.com/axisrow/agent-orchestrator/issues/505">#505</a> на двух реальных типах взаимодействия.</li>
+<li><strong>Сквозное исполнение.</strong> В <a href="https://github.com/axisrow/agent-orchestrator/blob/8a8c47cb07fb3160aa3da30c467698670e3ca1e2/frontend/src/renderer/components/GlobalNewTaskDialog.tsx#L36">нынешнем New task</a> после создания открывается отдельная сессия. Сервис <a href="https://github.com/axisrow/agent-orchestrator/blob/8a8c47cb07fb3160aa3da30c467698670e3ca1e2/backend/internal/service/session/delegation.go#L66">DelegateTask</a> создаёт одного воркера. Для <a href="https://github.com/axisrow/agent-orchestrator/issues/534">#534</a> нужен новый путь к группе, сохранив прежний одиночный запуск. Сначала A → B, затем 90 фоновых сессий + 10 новых. Контроль по ID, разное время завершения, два вопроса, один повтор ревью, перезапуск, один результат без подтверждения. Итог не должен стать 10/10 до выполнения критериев.</li>
+<li><strong>Автоматизация с отдельными допусками.</strong> <a href="https://github.com/axisrow/agent-orchestrator/issues/531">#531</a> проверять с имитацией GitHub, с отрицательными случаями для старого SHA, отсутствия одобрения и неготового CI. Проверить передачу ожидаемого SHA в операцию. Изменять разрешения только по отдельному решению. Для <a href="https://github.com/axisrow/agent-orchestrator/issues/532">#532</a> начать с отчёта без действий. Сейчас <a href="https://github.com/axisrow/agent-orchestrator/blob/8a8c47cb07fb3160aa3da30c467698670e3ca1e2/backend/internal/lifecycle/reactions.go#L433">завершение после merge</a> вызывает Kill. Это нельзя использовать для архивирования без остановки. Неизвестный статус, неполное чтение PR и изменение состояния после выбора — запрет на автоархив.</li>
+</ol>
+<h2 id="section-4">Что делать с открытыми PR</h2>
+<p>Состояния проверены через GitHub. Все шесть направлены в main. На момент проверки у них нет текстового конфликта с main. Статус CI не заменяет ревью.</p>
+<table>
+<thead>
+<tr>
+<th>PR</th>
+<th>Состояние</th>
+<th>Рекомендация</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="PR"><a href="https://github.com/axisrow/agent-orchestrator/pull/469">PR #469</a></td>
+<td data-label="Состояние">Готов к ревью, CI зелёный</td>
+<td data-label="Рекомендация">Первый кандидат в линии ревью. Проверить ограничение числа ревьюеров на SHA. Не считать исправлением <a href="https://github.com/axisrow/agent-orchestrator/issues/514">#514</a>.</td>
+</tr>
+<tr>
+<td data-label="PR"><a href="https://github.com/axisrow/agent-orchestrator/pull/520">PR #520</a></td>
+<td data-label="Состояние">Готов к ревью, CI зелёный</td>
+<td data-label="Рекомендация">Первый кандидат для <a href="https://github.com/axisrow/agent-orchestrator/issues/512">#512</a>. Чистая проверка зависимости. Хранение графа, защита от дублей и диспетчер остаются.</td>
+</tr>
+<tr>
+<td data-label="PR"><a href="https://github.com/axisrow/agent-orchestrator/pull/519">PR #519</a></td>
+<td data-label="Состояние">Готов к ревью, CI зелёный</td>
+<td data-label="Рекомендация">Независимая математика <a href="https://github.com/axisrow/agent-orchestrator/issues/506">#506</a>. Не добавляет реальных дедлайнов или остановки.</td>
+</tr>
+<tr>
+<td data-label="PR"><a href="https://github.com/axisrow/agent-orchestrator/pull/500">PR #500</a></td>
+<td data-label="Состояние">Черновик, CI красный</td>
+<td data-label="Рекомендация"><a href="https://github.com/axisrow/agent-orchestrator/actions/runs/50525662371/job/155900615161">Упал тест вставки картинки</a>, см. <a href="https://github.com/axisrow/agent-orchestrator/issues/378">#378</a>. Перепроверить на свежей базе. Согласовать обработку unknown_error с <a href="https://github.com/axisrow/agent-orchestrator/issues/505">#505</a>/<a href="https://github.com/axisrow/agent-orchestrator/issues/511">#511</a> до объединения правок OverviewPage и общей модели статусов.</td>
+</tr>
+<tr>
+<td data-label="PR"><a href="https://github.com/axisrow/agent-orchestrator/pull/526">PR #526</a></td>
+<td data-label="Состояние">Черновик, CI зелёный</td>
+<td data-label="Рекомендация">Основа решения для <a href="https://github.com/axisrow/agent-orchestrator/issues/524">#524</a>, без запуска QA-агента, API и UI. Можно продолжать отдельно.</td>
+</tr>
+<tr>
+<td data-label="PR"><a href="https://github.com/axisrow/agent-orchestrator/pull/495">PR #495</a></td>
+<td data-label="Состояние">Черновик, CI красный</td>
+<td data-label="Рекомендация"><a href="https://github.com/axisrow/agent-orchestrator/actions/runs/50452317533/job/155673029578">Ошибки линтера</a> в send_wait.go и тесте. Исправлять в линии <a href="https://github.com/axisrow/agent-orchestrator/issues/493">#493</a>. Это ожидание ответа CLI, а не доставка ответа на вопрос в <a href="https://github.com/axisrow/agent-orchestrator/issues/535">#535</a>.</td>
+</tr>
+</tbody></table>
+<h2 id="section-5">Что не начинать заново</h2>
+<table>
+<thead>
+<tr>
+<th>Открытые задачи</th>
+<th>Изменения в main</th>
+<th>Что проверить</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="Открытые задачи"><a href="https://github.com/axisrow/agent-orchestrator/issues/528">#528</a></td>
+<td data-label="Изменения в main"><a href="https://github.com/axisrow/agent-orchestrator/pull/529">PR #529</a></td>
+<td data-label="Что проверить">Распознавание баннера Claude уже изменено. Проверить сохранение причины после сброса квоты, отсутствие ложного Idle с открытым PR и успешный следующий ход.</td>
+</tr>
+<tr>
+<td data-label="Открытые задачи"><a href="https://github.com/axisrow/agent-orchestrator/issues/508">#508</a></td>
+<td data-label="Изменения в main"><a href="https://github.com/axisrow/agent-orchestrator/pull/513">PR #513</a>, <a href="https://github.com/axisrow/agent-orchestrator/pull/515">PR #515</a>, <a href="https://github.com/axisrow/agent-orchestrator/pull/517">PR #517</a></td>
+<td data-label="Что проверить">Гонки старта и завершения. Отдельно проверить частичный откат, остатки worktree и понятную ошибку вместо ожидания решения.</td>
+</tr>
+<tr>
+<td data-label="Открытые задачи"><a href="https://github.com/axisrow/agent-orchestrator/issues/406">#406</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/533">#533</a></td>
+<td data-label="Изменения в main"><a href="https://github.com/axisrow/agent-orchestrator/pull/521">PR #521</a></td>
+<td data-label="Что проверить">Базовая защита перехода есть. Проверить источник устаревшей ссылки, сессии без проекта, уведомления и возврат. Не дублировать исправление закрытой <a href="https://github.com/axisrow/agent-orchestrator/issues/405">#405</a>.</td>
+</tr>
+<tr>
+<td data-label="Открытые задачи"><a href="https://github.com/axisrow/agent-orchestrator/issues/387">#387</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/378">#378</a></td>
+<td data-label="Изменения в main"><a href="https://github.com/axisrow/agent-orchestrator/pull/522">PR #522</a>, <a href="https://github.com/axisrow/agent-orchestrator/pull/525">PR #525</a></td>
+<td data-label="Что проверить">Изменился индикатор готовности PR и один из тестов Chat. Оставшийся сбой вложения в <a href="https://github.com/axisrow/agent-orchestrator/pull/500">PR #500</a> требует отдельной проверки.</td>
+</tr>
+<tr>
+<td data-label="Открытые задачи"><a href="https://github.com/axisrow/agent-orchestrator/issues/402">#402</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/407">#407</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/447">#447</a></td>
+<td data-label="Изменения в main"><a href="https://github.com/axisrow/agent-orchestrator/pull/404">PR #404</a>, <a href="https://github.com/axisrow/agent-orchestrator/pull/408">PR #408</a>, <a href="https://github.com/axisrow/agent-orchestrator/pull/461">PR #461</a></td>
+<td data-label="Что проверить">Проверить восстановление публикации после таймаута и отсутствие повторной доставки. Не смешивать повторную публикацию и новый проход ревью.</td>
+</tr>
+<tr>
+<td data-label="Открытые задачи"><a href="https://github.com/axisrow/agent-orchestrator/issues/428">#428</a>, <a href="https://github.com/axisrow/agent-orchestrator/issues/411">#411</a></td>
+<td data-label="Изменения в main"><a href="https://github.com/axisrow/agent-orchestrator/pull/429">PR #429</a>, <a href="https://github.com/axisrow/agent-orchestrator/pull/418">PR #418</a></td>
+<td data-label="Что проверить">Исправление ALPN и первая часть запуска демона уже есть. Сервисная установка и постоянная работа после перезагрузки остаются отдельным направлением.</td>
+</tr>
+</tbody></table>
+<h2 id="section-6">Что не покрыто одной открытой задачей</h2>
+<ul>
+<li>Часовой ложный Idle — регрессия детектора. Привязать проверку к <a href="https://github.com/axisrow/agent-orchestrator/issues/530">#530</a>, исправление вынести отдельно от самого инструмента аудита.</li>
+<li>Смена целей Stop all при обновлении во время подтверждения — отдельный риск управления из основного экрана. Запретить неявное добавление целей и перепроверять состояние перед действием. Это не часть <a href="https://github.com/axisrow/agent-orchestrator/issues/532">#532</a>.</li>
+<li>Подтверждение доставки замечания именно нужному воркеру, PR и версии — проверить в рамках <a href="https://github.com/axisrow/agent-orchestrator/issues/536">#536</a>. <a href="https://github.com/axisrow/agent-orchestrator/blob/8a8c47cb07fb3160aa3da30c467698670e3ca1e2/frontend/src/renderer/components/SessionInspector.tsx#L407">Инспектор</a> уже различает вердикт AO и провайдера. <a href="https://github.com/axisrow/agent-orchestrator/blob/8a8c47cb07fb3160aa3da30c467698670e3ca1e2/backend/internal/daemon/lifecycle_wiring.go#L459">При сборке сервиса</a> прямой обработчик передачи результата не подключён, есть независимый путь через комментарии. Не считать публикацию доказательством получения и не включать дублирующий канал вслепую.</li>
+</ul>
+      </article>
+    </div>
+  </main>
+  <footer class="wrap"><a href="./?lang=ru#demo">← Смотреть демо</a><a href="#top">Наверх ↑</a></footer>
+</body>
+</html>

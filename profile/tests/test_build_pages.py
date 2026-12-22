@@ -35,7 +35,9 @@ def _seed_site_root(temp: Path) -> Path:
     for relative in PUBLIC_FILES:
         source = REPO / relative
         if source.is_file():
-            (temp / relative).write_bytes(source.read_bytes())
+            target = temp / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(source.read_bytes())
     for relative in VENDORED_DEMOSCENE_FILES:
         source = REPO / relative
         target = temp / relative
@@ -112,6 +114,21 @@ class BuildPagesTests(unittest.TestCase):
             self.assertIn("generated stars", (canonical / "index.html").read_text())
             self.assertTrue((canonical / "assets/demoscene/manifest.json").is_file())
             self.assertTrue((canonical / "assets/demoscene/demoscene.js").is_file())
+
+    def test_ao_pages_ship_with_local_links_and_video(self) -> None:
+        pages = [name for name in PUBLIC_FILES if name.startswith("ao/") and name.endswith(".html")]
+        self.assertIn("ao/index.html", pages)
+        for name in pages:
+            html = (REPO / name).read_text()
+            for ref in re.findall(r'(?:href|src|poster)="([^"]+)"', html):
+                path = re.split(r"[?#]", ref)[0]
+                if not path or path.startswith("https://"):
+                    continue
+                target = "index.html" if path == "./" else path
+                self.assertIn(f"ao/{target}", PUBLIC_FILES, f"{name} links to {ref}")
+        video = (REPO / "ao/overview.mp4").read_bytes()
+        self.assertEqual(video[4:8], b"ftyp")
+        self.assertLess(video.index(b"moov"), video.index(b"mdat"))
 
     def test_rejects_symlinked_site_root(self) -> None:
         with TemporaryDirectory() as tmp:

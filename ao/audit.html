@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>15 проблем со статусами и управлением · Agent Orchestrator</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="overview.css">
+</head>
+<body class="report">
+  <header class="mast"><div class="wrap bar">
+    <a class="brand" href="./?lang=ru"><img src="mark.svg" width="30" height="30" alt=""> Agent Orchestrator</a>
+    <a class="back" href="./?lang=ru#reports">← К материалам</a>
+  </div></header>
+  <main class="wrap">
+    <nav class="tabs" aria-label="Материалы"><a href="roadmap.html">План работ</a><a href="backlog.html">Задачи</a><a href="comparison.html">Возможности</a><a href="audit.html" aria-current="page">Аудит</a></nav>
+    <h1>15 проблем со статусами и управлением</h1>
+    <div class="columns">
+      <nav class="toc" aria-label="Содержание">
+        <b>Содержание</b>
+        <a href="#priority">Что исправлять первым</a>
+        <a href="#section-2">Реестр проблем</a>
+        <a href="#section-3">Дополнительные риски</a>
+        <a href="#section-4">Как читать строку воркера</a>
+        <a href="#section-5">Как проверяли</a>
+      </nav>
+      <article>
+<p>22 декабря 2026 года · AO 0.13.261216 (<code>b01700f154da</code>) · <a href="https://github.com/axisrow/agent-orchestrator/commit/f0959143f076a939f4428d3d326964f37559e843">Проверенная версия форка</a> · <a href="https://github.com/axisrow/agent-orchestrator/tree/8befa46a83d811c9a1b9dd872f391656210a394b/frontend/e2e/overview-demo">Демоверсия</a></p>
+<p><strong>Воспроизведено 15 проблем.</strong> На длинном ходе AO может ошибочно посчитать работающего воркера свободным. При подтверждении массовой остановки список целей может измениться. Оба сценария проверялись отдельно на тестовых данных. Рабочие сессии не останавливали.</p>
+<h2 id="priority">Что исправлять первым</h2>
+<p><strong>1. Защитить остановку.</strong> Фиксировать набор согласованных целей, их поколение и состояние. При изменении показывать различия и требовать повторного подтверждения. Для режима «остановить простаивающих» проверять это условие атомарно в демоне. Обычная явная остановка конкретного воркера остаётся отдельной командой. Пока этого нет, перед массовой остановкой особенно важно перепроверять список.</p>
+<p><strong>2. Устранить ложный Idle на длинных ходах.</strong> <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/lifecycle/manager.go#L1157">Lifecycle</a> хранит начало состояния. Повторное <code>active</code> обновляет метаданные, но не начало. <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/observe/activity/observer.go#L118">Наблюдатель</a> использует начало как время последнего признака жизни. Даже после свежего post-tool-use и работающего терминала проверка по возрасту отправляет <code>stale-active-idle</code>. В следующем цикле чтение idle-терминала для этих двух адаптеров пропускается.</p>
+<table>
+<thead>
+<tr>
+<th>Длительность активного состояния</th>
+<th>Codex</th>
+<th>Claude Code</th>
+<th>Второй опрос</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="Длительность активного состояния">59 мин</td>
+<td data-label="Codex">active</td>
+<td data-label="Claude Code">active</td>
+<td data-label="Второй опрос">прочитал терминал</td>
+</tr>
+<tr>
+<td data-label="Длительность активного состояния">60 мин</td>
+<td data-label="Codex">idle</td>
+<td data-label="Claude Code">idle</td>
+<td data-label="Второй опрос">пропустил терминал</td>
+</tr>
+<tr>
+<td data-label="Длительность активного состояния">61 мин</td>
+<td data-label="Codex">idle</td>
+<td data-label="Claude Code">idle</td>
+<td data-label="Второй опрос">пропустил терминал</td>
+</tr>
+</tbody></table>
+<p>Граница воспроизведена и на коде установленной сборки, и на fork/main. Использованы управляемые часы, реальные адаптеры и редуктор с тестовым хранилищем. У Codex детектор возвращает active. У Claude сам анализ экрана видит работу, а консервативный детектор переходов не утверждает idle. В обоих случаях последний инструмент завершился секунду назад. Нет наблюдения такого перехода у рабочих воркеров в текущем окне.</p>
+<p>Использовать последние подтверждённые события текущего запуска и хода, а также актуальное чтение терминала. Не заменять время начала состояния на updatedAt — его двигают посторонние записи. Если доказательств окончания нет, показывать «Нет свежего сигнала» и исключать сессию из автоматического отбора на остановку.</p>
+<p><strong>3. Развести три вопроса.</strong> Чем занят агент сейчас, как завершился предыдущий ход и что происходит с PR. На клиент передавать эти факты независимо. Причину ожидания показывать только при привязке к конкретной зависимости или запуску теста. Исключить вывод «свободен» только из отсутствия сигналов. Сохранить время последнего действия пользователя отдельно от активности агента.</p>
+<h2 id="section-2">Реестр проблем</h2>
+<p>Нумерация сохраняет пять результатов первого прохода. Остальные десять выявлены при расширенной проверке. Это наблюдаемые дефекты и пробелы в представлении статусов. Они не означают 15 отдельных причин или 15 новых задач GitHub.</p>
+<table>
+<thead>
+<tr>
+<th>№</th>
+<th>Приоритет</th>
+<th>Наблюдение и проверка</th>
+<th>Что менять</th>
+</tr>
+</thead>
+<tbody><tr>
+<td data-label="№">1</td>
+<td data-label="Приоритет">Высокий</td>
+<td data-label="Наблюдение и проверка"><a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/frontend/src/renderer/components/OverviewPage.tsx#L788">Строка</a> выводит стадию вместо активности. Подтверждено на данных и при переходе active → idle.</td>
+<td data-label="Что менять">Статус оставить текстом. Стадию перенести к PR.</td>
+</tr>
+<tr>
+<td data-label="№">2</td>
+<td data-label="Приоритет">Высокий</td>
+<td data-label="Наблюдение и проверка"><a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/frontend/src/renderer/components/OverviewPage.tsx#L171">Счётчик</a> включает активного оркестратора. На контроле 2 воркера и 1 оркестратор дают Running 3.</td>
+<td data-label="Что менять">Вычислять итог и фильтр на одном наборе воркеров.</td>
+</tr>
+<tr>
+<td data-label="№">3</td>
+<td data-label="Приоритет">Высокий</td>
+<td data-label="Наблюдение и проверка"><a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/packages/product-ui/src/session-lifecycle.ts#L82">Общая функция</a> возвращает idle при отсутствии данных и при active с turnStalled. Подтверждено в тестах.</td>
+<td data-label="Что менять">Отдельный неизвестный статус для всех поверхностей.</td>
+</tr>
+<tr>
+<td data-label="№">4</td>
+<td data-label="Приоритет">Высокий</td>
+<td data-label="Наблюдение и проверка"><a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/frontend/src/renderer/components/OverviewPage.tsx#L205">Массовый выбор</a> сохраняет цель скрытого проекта. Подтверждено в Chromium и Vitest.</td>
+<td data-label="Что менять">Не включать свёрнутые строки. Повторно проверять цели.</td>
+</tr>
+<tr>
+<td data-label="№">5</td>
+<td data-label="Приоритет">Средний</td>
+<td data-label="Наблюдение и проверка">Русская <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/frontend/src/renderer/components/OverviewPage.tsx#L333">шапка</a> требует 1003 px при доступных 890 px. Фильтры визуально одинаковы.</td>
+<td data-label="Что менять">Короткие подписи, отдельная строка счётчиков.</td>
+</tr>
+<tr>
+<td data-label="№">6</td>
+<td data-label="Приоритет">Критический</td>
+<td data-label="Наблюдение и проверка">Через час активный ход получает <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/observe/activity/observer.go#L208">принудительный idle</a> при свежем инструменте. Повторено у двух адаптеров и на двух версиях.</td>
+<td data-label="Что менять">Приоритет живых признаков текущего хода перед возрастом состояния.</td>
+</tr>
+<tr>
+<td data-label="№">7</td>
+<td data-label="Приоритет">Высокий</td>
+<td data-label="Наблюдение и проверка"><a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/lifecycle/subagent_activity.go#L255">Учёт инструментов</a> принимает pre с отметкой +72 после post +73 для того же id. Инструмент вновь открыт, <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/service/session/turn_stall.go#L89">проверка зависания</a> подавляется.</td>
+<td data-label="Что менять">Хранить границу закрытия id в пределах хода. Не оживлять закрытый вызов. В реальной схеме такая пара характерна для Claude.</td>
+</tr>
+<tr>
+<td data-label="№">8</td>
+<td data-label="Приоритет">Высокий</td>
+<td data-label="Наблюдение и проверка">Потеря причины 429. Установленная сборка возвращает idle даже для rate_limit. На проверенном коммите <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/adapters/agent/claudecode/terminal_activity.go#L45">резервный анализ</a> распознаёт одну строку ошибки с последующим Worked, две или три — уже idle. <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/adapters/agent/claudecode/turn_interrupts.go#L95">Чтение журнала</a> игнорирует явную запись ошибки без end_turn.</td>
+<td data-label="Что менять">Сохранять отдельный факт ошибки текущего хода, распознавать структурированный код и переносы строк. Сбрасывать по новому ходу.</td>
+</tr>
+<tr>
+<td data-label="№">9</td>
+<td data-label="Приоритет">Высокий</td>
+<td data-label="Наблюдение и проверка"><a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/pkg/contract/status.go#L169">Контракт</a> знает unknown_error. <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/packages/product-ui/src/session-models.ts#L1">Клиент</a> превращает его в unknown. С idle на входе экран «Обзор» показывает Idle.</td>
+<td data-label="Что менять">Согласовать с <a href="https://github.com/axisrow/agent-orchestrator/pull/500">PR #500</a>. Проверить и случай с существующим PR.</td>
+</tr>
+<tr>
+<td data-label="№">10</td>
+<td data-label="Приоритет">Высокий</td>
+<td data-label="Наблюдение и проверка">Даже когда <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/service/session/status.go#L54">проверка отсутствия сигнала</a> должна сработать, <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/pkg/contract/status.go#L157">SCM проверяется раньше</a>. В тесте добавление слитого PR заменяет no_signal и unknown_error на merged.</td>
+<td data-label="Что менять">Сохранить приоритет агрегированного статуса для доски, отдельно передавать качество сигналов и сбой.</td>
+</tr>
+<tr>
+<td data-label="№">11</td>
+<td data-label="Приоритет">Средний</td>
+<td data-label="Наблюдение и проверка">При <code>activity=blocked</code> и <code>status=needs_input</code> <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/packages/product-ui/src/session-lifecycle.ts#L87">общий порядок проверок</a> скрывает решение за «Требуется ввод».</td>
+<td data-label="Что менять">Приоритет точного blocked над общей категорией. Различать выдачу разрешения и ответ на вопрос.</td>
+</tr>
+<tr>
+<td data-label="№">12</td>
+<td data-label="Приоритет">Средний</td>
+<td data-label="Наблюдение и проверка">При <code>provisionState=failed</code> отображается «Ожидает решения» вместо ошибки запуска. Подтверждено тестом.</td>
+<td data-label="Что менять">Отдельная подпись «Не запустился» и безопасная причина. Не считать выполняющимся.</td>
+</tr>
+<tr>
+<td data-label="№">13</td>
+<td data-label="Приоритет">Высокий</td>
+<td data-label="Наблюдение и проверка"><a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/frontend/src/renderer/components/OverviewPage.tsx#L81">Обзор</a> вызывает <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/frontend/src/renderer/lib/pr-display.ts#L413">prCanMerge</a> без статуса AO-ревью. Тест с Reviewing, зелёным CI и одобрением провайдера выводит Validating и Gate open вместе.</td>
+<td data-label="Что менять">Привязать ревью к PR и текущему SHA. При недостатке данных не утверждать готовность.</td>
+</tr>
+<tr>
+<td data-label="№">14</td>
+<td data-label="Приоритет">Средний</td>
+<td data-label="Наблюдение и проверка"><a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/frontend/src/renderer/components/OverviewPage.tsx#L727">Выбирается только первый PR</a>. При двух одновременно открытых PR второй теряется.</td>
+<td data-label="Что менять">Две отдельные ссылки, при большем количестве — меню с числом остальных и названием репозитория.</td>
+</tr>
+<tr>
+<td data-label="№">15</td>
+<td data-label="Приоритет">Критический</td>
+<td data-label="Наблюдение и проверка"><a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/frontend/src/renderer/components/OverviewResources.tsx#L65">Stop all</a> вычисляет цели из обновляемого списка. В тесте при открытии подтверждения была сессия A. После обновления списка кнопка отправила бы kill для B. Текст тоже сменился, нового согласия не было. Реальный POST не выполнялся.</td>
+<td data-label="Что менять">Зафиксировать цели. При изменении состава или активности сбрасывать подтверждение. <a href="https://github.com/axisrow/agent-orchestrator/blob/f0959143f076a939f4428d3d326964f37559e843/backend/internal/httpd/controllers/sessions.go#L2205">Эндпоинт</a> сейчас принимает ID без условия «всё ещё свободен».</td>
+</tr>
+</tbody></table>
+<h2 id="section-3">Дополнительные риски</h2>
+<ul>
+<li>При массовой остановке нужно учитывать фильтр проекта и явно показывать, затронуты ли оркестраторы. При подтверждении повторно проверять активность.</li>
+<li>Данные об открытом инструменте из предыдущего запуска могут подавлять предупреждение о зависании. Проверять поколение сессии и время начала хода.</li>
+<li>У Codex <code>permission-request</code> немедленно даёт <code>waiting_input</code>. Дальше post-tool-use может быстро вернуть работу. Для уведомлений важно подтверждение человеческого участия. Нельзя задерживать настоящие запросы разрешения только из-за частоты коротких переходов.</li>
+<li>Журнал активности содержит таймауты, но не полный список успешных доставок. Из него нельзя установить причину каждого ошибочного статуса. Для измерения задержки нужны времена наблюдения, приёма демоном, записи, отправки события и обновления UI.</li>
+</ul>
+<h2 id="section-4">Как читать строку воркера</h2>
+<p>В <a href="https://github.com/axisrow/agent-orchestrator/tree/8befa46a83d811c9a1b9dd872f391656210a394b/frontend/e2e/overview-demo">прототипе</a> текст описывает текущее действие воркера. Сведения о PR и ревью показаны отдельно. Открытый PR не гарантирует готовности к слиянию. Отсутствие свежих данных не даёт оснований считать сессию свободной.</p>
+<h2 id="section-5">Как проверяли</h2>
+<ul>
+<li>Повторяли переходы активности на контролируемых часах с адаптерами Codex и Claude Code. Сопоставляли данные демона, CLI и независимые сигналы.</li>
+<li>В Chromium и Vitest проверяли обновления списка, изменение фильтров и массовое выделение. Для Stop all реальную отправку заменили имитацией.</li>
+<li>Штатные тесты семи пакетов Go и 270 тестов фронтенда на прототипе прошли. Диагностические сценарии отдельно выявили расхождения с ожидаемым поведением. Проверяли тёмную и светлую темы при ширине панели от 635 до 995 пикселей.</li>
+</ul>
+<p>Список отражает состояние на проверенных коммитах. Позже в форке появились изменения, в том числе <a href="https://github.com/axisrow/agent-orchestrator/pull/529">обработка сообщения о лимите</a> и <a href="https://github.com/axisrow/agent-orchestrator/pull/522">индикатор проверки готовности PR</a>. Для текущей версии нужна повторная проверка. <a href="roadmap.html">Порядок работ</a> учитывает эти изменения.</p>
+      </article>
+    </div>
+  </main>
+  <footer class="wrap"><a href="./?lang=ru#demo">← Смотреть демо</a><a href="#top">Наверх ↑</a></footer>
+</body>
+</html>

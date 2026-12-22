@@ -1,0 +1,5 @@
+<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" fill="#3057ef">
+  <circle cx="5" cy="5" r="4"/><circle cx="16" cy="5" r="4"/><circle cx="27" cy="5" r="4" fill="#fd934c"/>
+  <circle cx="5" cy="16" r="4"/><circle cx="16" cy="16" r="4"/><circle cx="27" cy="16" r="4"/>
+  <circle cx="5" cy="27" r="4"/><circle cx="16" cy="27" r="4"/><circle cx="27" cy="27" r="4"/>
+</svg>
