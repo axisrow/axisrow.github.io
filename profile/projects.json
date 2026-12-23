@@ -2122,6 +2122,15 @@
       "merged_at": "2026-12-18",
       "role": "author",
       "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 966,
+      "title": "feat: deliver the accumulated fork work (A05, A08, A09, A14, A06.2, V05.2, A02, A04, E03, E04, D04, issue 858)",
+      "merged": true,
+      "merged_at": "2026-12-22",
+      "role": "author",
+      "featured": false
     }
   ],
   "tech_stack": [
