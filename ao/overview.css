@@ -258,7 +258,7 @@ td:first-child { font-weight: 520; min-width: 76px }
 /* Summary-first divergence story; detailed evidence remains accessible */
 .story-intro { margin:-5px 0 24px; color:var(--body); font-size:17px }
 .story-steps { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px; margin-bottom:22px }
-.story-step { position:relative; border:1px solid var(--line);border-top:5px solid #6b8bf0;border-radius:12px;padding:18px 17px 15px;background:#fcfdff;min-height:242px }
+.story-steps > .story-step { grid-area:auto; position:relative; border:1px solid var(--line);border-top:5px solid #6b8bf0;border-radius:12px;padding:18px 17px 15px;background:#fcfdff;min-height:242px }
 .story-step.story-together {border-top-color:#6b8bf0;background:#f6f9ff}
 .story-step.story-break {border-top-color:#e6a244;background:#fff9ed}
 .story-step.story-split {border-top-color:#759a8b;background:#f4faf7}
