@@ -2131,6 +2131,15 @@
       "merged_at": "2026-12-22",
       "role": "author",
       "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 974,
+      "title": "feat: deliver the fork work merged since PR 966 (import-elements, check-calculations, IFC round trip, array groups, writer acceptance)",
+      "merged": true,
+      "merged_at": "2026-12-27",
+      "role": "author",
+      "featured": false
     }
   ],
   "tech_stack": [
