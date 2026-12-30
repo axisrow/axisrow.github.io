@@ -32,7 +32,7 @@ _ROOT = str(Path(__file__).resolve().parents[2])
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
-from profile.sync import github  # noqa: E402  (path bootstrap must precede this import)
+from profile.sync import github, pr_stats  # noqa: E402  (path bootstrap must precede this import)
 
 try:
     from jinja2 import Environment, FileSystemLoader
@@ -215,6 +215,23 @@ def load_history() -> dict | None:
     return {**history, "chart": chart_data(history)}
 
 
+def load_pr_stats() -> dict | None:
+    """The public PR dataset behind the counter block (profile/data/pr-stats.json).
+
+    Deliberately offline, like the star history: the committed snapshot is what
+    the page shows, under its own date. None — rendered as unknown — when the
+    dataset was never collected or cannot be read; never a guessed zero.
+    """
+    path = ROOT.parent / "data" / "pr-stats.json"
+    if not path.exists():
+        return None
+    try:
+        return pr_stats.summarize(json.loads(path.read_text()))
+    except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
+        print(f"WARNING: PR dataset unreadable ({error}): the counter shows unknown", file=sys.stderr)
+        return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
@@ -249,6 +266,10 @@ def main() -> int:
     history = load_history()
     if history is not None:
         cfg["star_history"] = history
+
+    # Counter, period table, label triage and hour histogram: one view of the
+    # same committed dataset, so none of them can disagree with another.
+    cfg["pr_stats"] = load_pr_stats()
 
     # README — plain text/markdown, no autoescaping. Canonical README style has
     # no trailing periods in descriptions; the site uses them. Strip in-template.

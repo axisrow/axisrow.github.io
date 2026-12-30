@@ -1434,6 +1434,317 @@ body:has(#diagram-viewer[open]) { overflow: hidden; }
   color: var(--accent);
 }
 
+/* Verified PR counter, generated from profile/data/pr-stats.json into the
+   PROFILE:CONTRIBUTIONS block: merged/closed table, label triage, hour histogram. */
+.pr-meter {
+  display: grid;
+  gap: var(--row-space);
+  margin-top: var(--page-gutter);
+  padding: var(--card-space);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--surface-radius);
+  background: var(--surface);
+}
+
+.pr-meter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.pr-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--card-gap);
+}
+
+.pr-panel {
+  min-width: 0;
+  padding: var(--card-space);
+  border: 1px solid var(--line);
+  border-radius: var(--surface-radius);
+}
+
+.pr-panel-wide {
+  grid-column: 1 / -1;
+}
+
+.pr-eyebrow {
+  color: var(--accent-strong);
+  font: 700 12px/1.35 "IBM Plex Mono", monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pr-meta {
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.pr-foot {
+  margin: 0;
+}
+
+.pr-title {
+  margin: 0 0 12px;
+  font-size: var(--type-card-title);
+  font-weight: 600;
+}
+
+.pr-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+}
+
+.pr-total strong {
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.pr-total span,
+.pr-split {
+  color: var(--ink-soft);
+  font-size: var(--type-body-small);
+}
+
+.pr-split {
+  margin: 6px 0 12px;
+}
+
+.pr-authors {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 var(--row-space);
+  font-size: 13px;
+}
+
+.pr-authors dt {
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+.pr-authors dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.pr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pr-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;  /* a narrow phone scrolls the table, never the page */
+}
+
+.pr-table-wrap:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+.pr-table th,
+.pr-table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  vertical-align: top;
+}
+
+.pr-table th:first-child,
+.pr-table td:first-child {
+  text-align: left;
+}
+
+.pr-table thead th {
+  color: var(--ink-soft);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pr-table tbody th {
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.pr-table tr.is-total th,
+.pr-table tr.is-total td {
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+.pr-labels,
+.pr-labels code {
+  color: var(--ink-soft);
+  font: 500 12px/1.35 "IBM Plex Mono", monospace;
+}
+
+.pr-labels code {
+  margin-right: 8px;
+}
+
+.pr-note {
+  margin: 10px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.pr-lead {
+  margin: 0 0 var(--row-space);
+  color: var(--ink-soft);
+  font-size: var(--type-body-small);
+  line-height: 1.5;
+}
+
+/* Hour histogram: plain columns in a fixed-height plot, so the axis text keeps
+   its size on a phone. Night hours carry the accent, the rest stay quiet. */
+.pr-chart {
+  --pr-tick-width: 3em;
+  margin: 0 0 var(--row-space);
+}
+
+.pr-chart-range {
+  margin: 0 0 4px var(--pr-tick-width);
+  color: var(--ink-soft);
+  font: 700 12px/1.35 "IBM Plex Mono", monospace;
+}
+
+.pr-chart-plot {
+  position: relative;
+  height: 168px;
+  margin-left: var(--pr-tick-width);
+}
+
+.pr-chart-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.pr-chart-grid {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--line);
+}
+
+.pr-chart-tick {
+  position: absolute;
+  left: calc(-1 * var(--pr-tick-width));
+  width: calc(var(--pr-tick-width) - 8px);
+  color: var(--ink-faint);
+  font: 12px/1 "IBM Plex Mono", monospace;
+  text-align: right;
+  transform: translateY(-50%);
+}
+
+.pr-chart-cols {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.pr-chart-col {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 1.5px;
+}
+
+.pr-chart-bar {
+  border-radius: 4px 4px 0 0;
+  background: var(--ink-faint);
+  opacity: 0.4;
+  transition: opacity 150ms ease;
+}
+
+.pr-chart-col.is-night .pr-chart-bar {
+  background: var(--accent);
+  opacity: 1;
+}
+
+.pr-chart-col:hover .pr-chart-bar {
+  opacity: 1;
+}
+
+.pr-chart-value {
+  position: absolute;
+  left: 50%;
+  color: var(--ink-soft);
+  font: 700 12px/1 "IBM Plex Mono", monospace;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.pr-chart-x {
+  display: flex;
+  margin: 6px 0 0 var(--pr-tick-width);
+  color: var(--ink-faint);
+  font: 12px/1 "IBM Plex Mono", monospace;
+}
+
+.pr-chart-x span {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.pr-night {
+  margin: 12px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.pr-night strong {
+  margin-right: 2px;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.pr-hours-data {
+  margin-top: var(--row-space);
+}
+
+.pr-hours-data summary {
+  min-height: 44px;
+  padding: 12px 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.pr-night-tag {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.proof-all-tag {
+  color: var(--ink-soft);
+  font: 500 12px/1.35 "IBM Plex Mono", monospace;
+  white-space: nowrap;
+}
+
 /* Every field runs edge to edge: no side gutter, so no vertical border or
    corner radius either -- those only read as a panel when there is page around
    them. Horizontal rules stay, matching what contact already did. */
@@ -3320,4 +3631,22 @@ html:not(.js) :is(.menu-toggle, .theme-select-label, .fx-toggle, .project-filter
   }
   .contact-actions a.button[target] { font-size: 0; }
   .contact-actions a.button[target]::after { content: attr(href); font-size: 10pt; }
+}
+
+/* Kept after the panel overrides above: the smoke tests read the mobile section
+   from the first `@media (max-width: 800px)` block. */
+@media (max-width: 800px) {
+  .pr-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Narrow screens: the four period columns fit without scrolling the table. */
+  .pr-panel {
+    padding: 6px;
+  }
+
+  .pr-table th,
+  .pr-table td {
+    padding: 8px 4px;
+  }
 }

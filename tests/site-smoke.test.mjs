@@ -457,6 +457,70 @@ test('the proof rows are labelled as a sample and backed by a full registry', as
   assert.match(registry, /data-i18n="opensource\.roleFeatured"/);
 });
 
+test('the verified PR counter block is one view of the committed dataset', async () => {
+  const html = await source('index.html');
+  const dataset = JSON.parse(await source('profile/data/pr-stats.json'));
+  const start = html.indexOf('<!-- PROFILE:CONTRIBUTIONS:START -->');
+  const block = html.slice(start, html.indexOf('<details class="proof-all', start));
+  const mergedRows = dataset.pulls.filter((row) => row[5] === 'm');
+  const merged = mergedRows.length;
+  const unmerged = dataset.pulls.length - merged;
+  const byScope = (scope, state) => dataset.pulls.filter((row) => row[0] === scope && row[5] === state).length;
+  const cells = (fragment) => [...fragment.matchAll(/<td>(\d+)<\/td>/g)].map((match) => Number(match[1]));
+
+  // Headline: the merged total and its own/upstream split come from the dataset.
+  assert.ok(block.includes(`<strong>${merged}</strong>`), 'headline must be the dataset merged count');
+  assert.ok(block.includes(`data-i18n-vars='{"own":"${byScope(0, 'm')}","up":"${byScope(1, 'm')}"}'`));
+  assert.match(block, /class="pr-table"[\s\S]*data-i18n="pr\.row\.totalClosed"/);
+
+  // Period table (the first panel), last column ("All time"): closed = merged + closed without merge.
+  const countsPanel = block.slice(0, block.indexOf('id="pr-hours-title"'));
+  const periodRows = [...countsPanel.matchAll(/<tr[^>]*><th scope="row"[^>]*>[^<]*<\/th>((?:<td>\d+<\/td>)+)<\/tr>/g)];
+  assert.equal(periodRows.length, 5);
+  const periods = periodRows.map((match) => cells(match[1]));
+  assert.deepEqual(periods.map((row) => row[3]), [
+    byScope(0, 'm'), byScope(0, 'c'), byScope(1, 'm'), byScope(1, 'c'), dataset.pulls.length
+  ]);
+  for (let column = 0; column < 4; column += 1) {
+    assert.equal(periods[4][column], periods[0][column] + periods[1][column] + periods[2][column] + periods[3][column]);
+  }
+  for (let row = 0; row < 5; row += 1) {
+    assert.ok(periods[row][0] <= periods[row][1] && periods[row][1] <= periods[row][2] && periods[row][2] <= periods[row][3], 'windows only grow');
+  }
+
+  // Triage table: the five label categories add up to the merged total.
+  const triage = [...block.slice(block.indexOf('pr.triageTitle')).matchAll(/<tr[^>]*>\s*<th scope="row"[^>]*>[^<]*<\/th>\s*((?:<td>\d+<\/td>\s*)+)/g)];
+  const totals = triage.map((match) => cells(match[1])[2]);
+  assert.equal(totals.length, 6);
+  assert.equal(totals.slice(0, 5).reduce((sum, value) => sum + value, 0), merged);
+  assert.equal(totals[5], merged);
+
+  // Hour histogram: recomputed here from the merge timestamps, Asia/Shanghai is UTC+8.
+  const hours = new Array(24).fill(0);
+  for (const row of mergedRows) {
+    hours[(Number(row[4].slice(11, 13)) + 8) % 24] += 1;
+  }
+  const bars = [...block.matchAll(/class="pr-chart-col( is-night)?" title="\d\d:00–\d\d:00 · (\d+)"/g)];
+  assert.equal(bars.length, 24);
+  assert.deepEqual(bars.map((match) => Number(match[2])), hours);
+  assert.equal(bars.filter((match) => match[1]).length, 6);  // 00:00–06:00, end exclusive
+  assert.equal(bars.slice(0, 6).reduce((sum, match) => sum + Number(match[2]), 0), hours.slice(0, 6).reduce((a, b) => a + b, 0));
+  assert.match(block, /Asia\/Shanghai \(UTC\+8\)/);
+  assert.match(block, /data-i18n="pr\.disclaimer">[^<]*A merge timestamp is not a measure of working hours/);
+});
+
+test('the PR counter block ships English defaults that mirror the en dictionary', async () => {
+  const html = await source('index.html');
+  const {translate} = loadI18nSandbox(await source('i18n.js'));
+  const nodes = [...html.matchAll(/data-i18n="(pr\.[^"]+)"(?: data-i18n-vars='([^']*)')?[^>]*>([^<]*)</g)];
+  assert.ok(nodes.length > 40);
+  for (const [, key, rawVars, text] of nodes) {
+    const vars = rawVars ? JSON.parse(rawVars) : null;
+    const expected = translate('en', key).replace(/\{(\w+)\}/g, (token, name) => (vars && name in vars ? vars[name] : token));
+    assert.equal(text, expected, key);
+  }
+});
+
 test('navigation and generated values are data-driven', async () => {
   const html = await source('index.html');
   const navIds = Array.from(html.matchAll(/data-nav="([^"]+)"/g), (match) => match[1]);

@@ -4,7 +4,7 @@
 The registry in projects.json used to be curated by hand from ad-hoc GitHub
 searches, so PRs merged after the last sweep stayed invisible until someone
 noticed. The publish workflow runs this script before the render: it asks the
-search API for merged PRs authored by the handle, confirms every candidate
+search API for closed PRs authored by the handle, confirms every candidate
 against the PR endpoint, and appends the newcomers to the committed registry.
 
 Co-authored PRs (Co-authored-by trailer, commits authored by someone else) are
@@ -41,17 +41,24 @@ DEFAULT_REGISTRY = ROOT / "projects.json"
 MERGED_AT_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 SEARCH_PAGES = 10  # GitHub caps search results at 1000 (10 x 100). Pagination
 # runs until a short page, so coverage is complete by construction; hitting
-# this bound warns loudly instead of silently undercounting the registry.
+# this bound warns loudly instead of silently undercounting the registry (the
+# results come newest first, so only old, already registered PRs fall off).
 
 
 def search_merged_pulls(handle: str) -> list[dict]:
-    """Page the search API for merged PRs authored by ``handle`` in others' repos.
+    """Page the search API for closed PRs authored by ``handle`` in others' repos.
+
+    ``is:closed``, not ``is:merged``: the search index files some really merged
+    PRs as unmerged (seen on Apibim-com/BeamCraft), and a query filtered on
+    ``is:merged`` never returns them, so they could never reach the registry.
+    Every candidate is confirmed against the PR endpoint below anyway; the wider
+    net only costs one request per closed PR that is not merged.
 
     The search endpoint answers with a dict payload, so github.paged() (which
     expects a list) does not apply; paginate by hand the way stars_history does
     for installation repositories.
     """
-    query = urllib.parse.quote(f"type:pr author:{handle} is:merged -user:{handle}")
+    query = urllib.parse.quote(f"type:pr author:{handle} is:closed -user:{handle}")
     items: list[dict] = []
     for page in range(1, SEARCH_PAGES + 1):
         payload, _ = github.api_get(
@@ -75,7 +82,8 @@ def merged_pull(repo: str, number: int) -> tuple[str, str] | None:
 
     The search index can lag or disagree with the PR itself, and the registry's
     philosophy is a confirmed merged flag — so every candidate is re-checked
-    here and only a confirmed PR yields an entry.
+    here and only a confirmed PR yields an entry. Only a public repository
+    yields one too: the registry is published on the site.
     """
     payload, status = github.api_get(f"repos/{repo}/pulls/{number}", tolerate=(404,))
     if payload is None:
@@ -85,8 +93,7 @@ def merged_pull(repo: str, number: int) -> tuple[str, str] | None:
         print(f"  WARNING: {repo}#{number}: unexpected PR response", file=sys.stderr)
         return None
     if not payload.get("merged"):
-        print(f"  WARNING: {repo}#{number}: search reported merged but the PR is not", file=sys.stderr)
-        return None
+        return None  # closed without merge: the normal outcome for a candidate
     merged_at = str(payload.get("merged_at", ""))[:10]
     if not MERGED_AT_RE.fullmatch(merged_at):
         print(f"  WARNING: {repo}#{number}: malformed merged_at {merged_at!r}", file=sys.stderr)
@@ -94,6 +101,11 @@ def merged_pull(repo: str, number: int) -> tuple[str, str] | None:
     title = str(payload.get("title", ""))
     if not title:
         print(f"  WARNING: {repo}#{number}: PR payload has no title", file=sys.stderr)
+        return None
+    if (payload.get("base") or {}).get("repo", {}).get("private") is not False:
+        # The registry is public, and a token with private access also returns
+        # pull requests from private repositories — never write one of those.
+        print(f"  WARNING: {repo}#{number}: not a public repository, skipped", file=sys.stderr)
         return None
     return title, merged_at
 

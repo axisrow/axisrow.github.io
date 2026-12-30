@@ -117,5 +117,23 @@ class PagedTests(unittest.TestCase):
                 github.paged("repos/foo/bar/stargazers")
 
 
+class GraphqlTests(unittest.TestCase):
+    def test_posts_the_query_and_returns_its_data(self):
+        body = {"data": {"repository": {"isPrivate": False}}}
+        with mock.patch("profile.sync.github.urllib.request.urlopen", return_value=_response(body)) as opened:
+            data = github.graphql("query($n: Int!) { x }", {"n": 2})
+        self.assertEqual(data, body["data"])
+        request = opened.call_args.args[0]
+        self.assertEqual(request.full_url, "https://api.github.com/graphql")
+        self.assertEqual(request.get_method(), "POST")
+        self.assertEqual(json.loads(request.data), {"query": "query($n: Int!) { x }", "variables": {"n": 2}})
+
+    def test_any_reported_error_raises(self):
+        for body in [{"errors": [{"type": "NOT_FOUND"}]}, {"data": {"repository": None}, "errors": [{"message": "x"}]}, []]:
+            with self.subTest(body=body), mock.patch("profile.sync.github.urllib.request.urlopen", return_value=_response(body)):
+                with self.assertRaises(RuntimeError):
+                    github.graphql("query { x }")
+
+
 if __name__ == "__main__":
     unittest.main()

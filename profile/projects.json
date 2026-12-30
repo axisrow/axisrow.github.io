@@ -25,7 +25,7 @@
     },
     "_note": "Cached public counts refreshed by generate.py --update-snapshot. Stars include forks. Starred projects exclude forks. The original-repository history has an independent baseline."
   },
-  "contributions_note": "Full registry of merged upstream PRs (key: repo + pr_number). Maintained automatically: the daily sync runs discover_contributions.py, which appends merged PRs authored by the handle (GitHub search 'type:pr author:axisrow is:merged -user:axisrow', every candidate re-confirmed against the PR endpoint). Co-authored PRs whose commits carry a Co-authored-by trailer but are authored by someone else are invisible to that search and stay hand-maintained (ccusage/ccusage#1675). role distinguishes author from coauthor; featured marks the proof rows shown on the site. merged_at is the PR's GitHub merge date (YYYY-MM-DD) — the registry renders sorted by it, newest first. stats.merged_upstream_prs is derived from these entries at render time (see generate.py) — never edit it by hand.",
+  "contributions_note": "Full registry of merged upstream PRs (key: repo + pr_number). Maintained automatically: the daily sync runs discover_contributions.py, which appends merged PRs authored by the handle (GitHub search 'type:pr author:axisrow is:closed -user:axisrow', every candidate re-confirmed against the PR endpoint; is:closed rather than is:merged because the search index files some merged PRs as unmerged). Co-authored PRs whose commits carry a Co-authored-by trailer but are authored by someone else are invisible to that search and stay hand-maintained (ccusage/ccusage#1675). role distinguishes author from coauthor; featured marks the proof rows shown on the site. merged_at is the PR's GitHub merge date (YYYY-MM-DD) — the registry renders sorted by it, newest first. stats.merged_upstream_prs is derived from these entries at render time (see generate.py) — never edit it by hand.",
   "contributions": [
     {
       "repo": "steipete/CodexBar",
@@ -2138,6 +2138,60 @@
       "title": "feat: deliver the fork work merged since PR 966 (import-elements, check-calculations, IFC round trip, array groups, writer acceptance)",
       "merged": true,
       "merged_at": "2026-12-27",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 746,
+      "title": "docs: update the K4 status and add the post-MVP C07/C08 cards",
+      "merged": true,
+      "merged_at": "2026-10-30",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 411,
+      "title": "Define F06 0.2 profile feature names and surface lookup",
+      "merged": true,
+      "merged_at": "2026-10-26",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 404,
+      "title": "Align F10 vocabulary, connection types and part-copy semantics",
+      "merged": true,
+      "merged_at": "2026-10-26",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 398,
+      "title": "refactor: move shared revision publication out of plate adapter",
+      "merged": true,
+      "merged_at": "2026-10-25",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 397,
+      "title": "refactor: share identical command identity option parsing",
+      "merged": true,
+      "merged_at": "2026-10-25",
+      "role": "author",
+      "featured": false
+    },
+    {
+      "repo": "Apibim-com/BeamCraft",
+      "pr_number": 335,
+      "title": "Fix recovery test directory collisions on macOS",
+      "merged": true,
+      "merged_at": "2026-10-25",
       "role": "author",
       "featured": false
     }

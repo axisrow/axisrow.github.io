@@ -34,6 +34,7 @@ def _pull(merged: bool = True) -> dict:
         "merged": merged,
         "merged_at": "2026-09-16T16:59:19Z",
         "title": "fix(scm): make PR attribution strict and stable",
+        "base": {"repo": {"private": False}},
     }
 
 
@@ -123,7 +124,7 @@ class DiscoveryTests(unittest.TestCase):
         self.assertIn("WARNING: contributions discovery failed", stderr)
         self.assertEqual(self.registry.read_text(), self.original)
 
-    def test_unmerged_candidate_is_skipped_with_a_warning(self) -> None:
+    def test_unmerged_candidate_is_skipped_without_noise(self) -> None:
         def api_get(path, accept=None, *, timeout=30, tolerate=()):
             if path.startswith(SEARCH_URL):
                 return (
@@ -141,10 +142,41 @@ class DiscoveryTests(unittest.TestCase):
 
         stdout, stderr = self._run(api_get)
         self.assertIn("discovered 1 new merged PR(s)", stdout)
-        self.assertIn("search reported merged but the PR is not", stderr)
+        self.assertEqual(stderr, "")  # a closed PR that was not merged is routine
         cfg = json.loads(self.registry.read_text())
         self.assertEqual(len(cfg["contributions"]), 2)
         self.assertEqual(cfg["contributions"][-1]["pr_number"], 3905)
+
+    def test_candidates_are_swept_among_closed_prs_not_only_index_merged_ones(self) -> None:
+        # The search index files some really merged PRs as unmerged; a query
+        # filtered on is:merged never returns them (Apibim-com/BeamCraft).
+        queries: list[str] = []
+
+        def api_get(path, accept=None, *, timeout=30, tolerate=()):
+            if path.startswith(SEARCH_URL):
+                queries.append(path)
+                return _search_payload([_search_item("steipete/CodexBar", 2814)]), 200
+            raise AssertionError(f"unexpected path {path}")
+
+        self._run(api_get)
+        self.assertEqual(len(queries), 1)
+        self.assertIn("is%3Aclosed", queries[0])
+        self.assertNotIn("is%3Amerged", queries[0])
+
+    def test_pull_request_in_a_private_repository_is_never_registered(self) -> None:
+        # A token with private access also gets those pull requests from search;
+        # the registry is rendered on a public page.
+        def api_get(path, accept=None, *, timeout=30, tolerate=()):
+            if path.startswith(SEARCH_URL):
+                return _search_payload([_search_item("acme/secret", 7)]), 200
+            if path == "repos/acme/secret/pulls/7":
+                return dict(_pull(), base={"repo": {"private": True}}), 200
+            raise AssertionError(f"unexpected path {path}")
+
+        stdout, stderr = self._run(api_get)
+        self.assertIn("registry up to date", stdout)
+        self.assertIn("not a public repository, skipped", stderr)
+        self.assertEqual(self.registry.read_text(), self.original)
 
     def test_renamed_repository_is_not_reappended(self) -> None:
         # The search answers with the CURRENT slug; a registry entry may still

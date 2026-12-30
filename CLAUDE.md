@@ -56,10 +56,11 @@ rewrites two blocks inside `index.html`:
 
 - The **`<!-- PROFILE:STARS:START -->` / `:END -->`** block — regenerates the SVG cumulative-stars chart from `stars-history.json` (daily entries since `start_date`, opening balance model, forks excluded). The chart's endpoint total + the `<desc>`/`<title>` and the "★ YYYY-MM-DD" caption are derived from this data.
 - The **`<!-- PROFILE:PROJECTS:START -->` / `:END -->`** block — project cards grouped by theme with live star counts.
+- The **`<!-- PROFILE:CONTRIBUTIONS:START -->` / `:END -->`** block — the verified PR counter (merged / closed without merge by period, label triage, hour histogram) rendered from `profile/data/pr-stats.json`, followed by the full merged-upstream registry.
 
 **Editing inside those markers: change the template, not just `index.html`.**
 `apply_site_fragments.replace_marker()` replaces *everything* between
-`START`/`END` with a fresh render of `profile/sync/templates/{stars,projects}.html.j2`,
+`START`/`END` with a fresh render of `profile/sync/templates/{stars,projects,contributions}.html.j2`,
 so markup added only to `index.html` survives until the next daily sync and then
 silently disappears. Both effect canvases that live in marker-managed sections
 (`starfield` in stars, `plasma` in projects) are declared in the templates and
@@ -68,3 +69,5 @@ a spurious diff. `profile/tests/test_site_sync.py` and `tests/site-smoke.test.mj
 pin both sides.
 
 A few hero/stat values are **manually maintained**, not bot-driven: the `data-target`/inline numbers for `stars_earned`, `merged_upstream_prs`, `starred_projects` (hero `<dd>`, Open Source summary, Experience bullets). When editing the bot-managed blocks, preserve the `PROFILE:*:START/END` markers exactly — the smoke test asserts each appears exactly once. `stars-history.json` is the data source of truth for the chart.
+
+**PR counter dataset.** `profile/sync/pr_stats.py` is the single collector behind the counter block. It rebuilds `profile/data/pr-stats.json` daily from public repositories only — the portfolio cards (every closed PR, any author) and the repositories of the merged upstream registry (PRs by the handle) — and `generate.py` derives every number from that one file, so the counter, the period table, the label triage and the hour histogram cannot disagree. A PR is merged exactly when GitHub reports `merged_at`; a registered upstream merge counts only while GitHub still confirms it in a public repository, so run `pr_stats.py` after `discover_contributions.py` (which adds public repositories only); triage uses official GitHub labels only. Any API failure keeps the committed snapshot and the page keeps showing it under its own date; a missing or unreadable file renders as unknown, never as zero.

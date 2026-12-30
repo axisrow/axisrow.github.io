@@ -10,7 +10,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from profile.sync.generate import contributions_registry  # noqa: E402
+from profile.sync.generate import contributions_registry, load_pr_stats  # noqa: E402
 
 import jinja2  # noqa: E402
 
@@ -94,6 +94,7 @@ class ContributionsRegistryTests(unittest.TestCase):
         registry = contributions_registry(cfg)
         cfg["stats"] = dict(cfg["stats"], merged_upstream_prs=registry["merged_count"])
         cfg["contributions_registry"] = registry
+        cfg["pr_stats"] = load_pr_stats()  # the counter block above the list comes from the same render
         env = jinja2.Environment(
             loader=jinja2.FileSystemLoader(str(PROJECT_ROOT / "profile" / "sync" / "templates")),
             keep_trailing_newline=True,
@@ -135,6 +136,35 @@ class ContributionsRegistryTests(unittest.TestCase):
         for entry in registry["featured"]:
             url = f"https://github.com/{entry['repo']}/pull/{entry['pr_number']}"
             self.assertEqual(outside.count(url), 1)
+
+    def test_counter_block_and_registry_list_tell_the_same_story(self) -> None:
+        """The counter block is rendered from profile/data/pr-stats.json: its
+        upstream merged count is the registry, the label categories add up to
+        the merged total, and every listed upstream PR carries its triage."""
+        import re
+
+        from profile.sync.pr_stats import CATEGORIES
+
+        view = load_pr_stats()
+        assert view is not None, "the committed dataset must be readable"
+        html = _marker_block(_index_html(), "CONTRIBUTIONS")
+        block = html[: html.index('<details class="proof-all')]
+        registry = contributions_registry(_load_cfg())
+        # Upstream merges are the registry minus what GitHub no longer confirms in a public repository.
+        self.assertEqual(view["upstream"]["merged"] + view["not_counted"], registry["merged_count"])
+        self.assertEqual(sum(view["all"]["triage"].values()), view["all"]["merged"])
+        self.assertEqual(set(view["all"]["triage"]), set(CATEGORIES))
+        self.assertIn(f'<strong>{view["all"]["merged"]}</strong>', block)
+        self.assertIn(f'data-i18n-vars=\'{{"date":"{view["generated_date"]}"}}\'', block)  # the snapshot date is shown
+        if view["not_counted"]:
+            self.assertIn(f'data-i18n-vars=\'{{"n":"{view["not_counted"]}"}}\'', block)  # and what was left out
+        for category in CATEGORIES:  # one header cell per category in the triage table
+            self.assertEqual(block.count(f'data-i18n="pr.cat.{category}"'), 1, category)
+        self.assertEqual(block.count("<li>"), 0)  # the list-size checks above count <li> across this block
+        self.assertEqual(block.count('class="pr-chart-col"') + block.count('class="pr-chart-col is-night"'), 24)
+        self.assertEqual(block.count(" is-night"), 6)  # 00:00–06:00, end exclusive
+        badges = re.findall(r'data-i18n="pr\.cat\.([a-z]+)"', html)
+        self.assertEqual(len(badges), len(CATEGORIES) + view["upstream"]["merged"])
 
 
 if __name__ == "__main__":

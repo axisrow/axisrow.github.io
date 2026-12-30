@@ -69,3 +69,24 @@ def paged(path: str, accept: str | None = None) -> list[dict]:
         if len(batch) < 100:
             return rows
         page += 1
+
+
+def graphql(query: str, variables: dict | None = None) -> dict:
+    """POST one GraphQL query and return its ``data``; raise on any ``errors``.
+
+    GraphQL is how the PR dataset reads thousands of pull requests with only the
+    fields it keeps: the REST ``pulls`` pages carry the whole PR body and both
+    repositories, about a megabyte per hundred rows.
+    """
+    request = urllib.request.Request(
+        f"{BASE_URL}/graphql",
+        data=json.dumps({"query": query, "variables": variables or {}}).encode(),
+        headers={**_headers(None), "Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        payload = json.loads(response.read().decode())
+    if not isinstance(payload, dict) or payload.get("errors") or not isinstance(payload.get("data"), dict):
+        errors = payload.get("errors") if isinstance(payload, dict) else payload
+        raise RuntimeError(f"GraphQL request failed: {errors}")
+    return payload["data"]

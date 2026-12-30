@@ -64,6 +64,32 @@ without changing tracked files.
   `star_history_initial_total` is the historical baseline for reconstruction.
   Changes to today's fork count never shift earlier points.
 - `merged_upstream_prs` counts the verified entries in the contributions
-  registry. `discover_contributions.py` adds new merged PRs. Mark an entry
+  registry. `discover_contributions.py` adds new merged PRs from public
+  repositories only (it sweeps closed PRs by the handle: the search index
+  files some merged PRs as unmerged). Mark an entry
   with `link_unavailable` if its public URL disappears so the registry
   retains the contribution without rendering a broken link.
+
+## Pull-request dataset
+
+`data/pr-stats.json` is the public dataset behind the counter block in the
+Open Source section: merged and closed-without-merge PRs by period, the label
+triage and the hour histogram. The daily publish runs
+`python3 profile/sync/pr_stats.py` right after `discover_contributions.py`.
+
+- The scope is fixed in code and public only: the portfolio cards (`projects`,
+  every closed PR, any author) and the repositories of the merged upstream
+  registry (PRs by the handle). A portfolio card that is not a public
+  repository of the handle fails the run. A registered upstream merge counts
+  only while GitHub still confirms it in a public repository; what cannot be
+  confirmed is left out of the file and shown as a number, never by name.
+- A PR is merged exactly when GitHub reports `merged_at`. A closed PR without
+  it is kept apart and never counted as accepted. Every run rebuilds the whole
+  file, so a repeated run cannot count a PR twice.
+- Upstream merges are the committed registry, the same set as the hero
+  counter. A merged PR the registry does not hold yet is reported on stderr
+  and waits for the next discovery sweep.
+- Only official GitHub labels triage a PR (`LABEL_TYPES`). A PR without a
+  usable label is "undefined", and the reason is kept and shown.
+- On any API failure the committed snapshot stays and the page keeps showing
+  it under its own date. A missing or unreadable file renders as unknown.
