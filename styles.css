@@ -3640,7 +3640,8 @@ html:not(.js) :is(.menu-toggle, .theme-select-label, .fx-toggle, .project-filter
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* Narrow screens: the four period columns fit without scrolling the table. */
+  /* Narrow screens: the four period columns fit without scrolling the table,
+     also on the fallback fonts shown before the web fonts arrive. */
   .pr-panel {
     padding: 6px;
   }
@@ -3648,5 +3649,9 @@ html:not(.js) :is(.menu-toggle, .theme-select-label, .fx-toggle, .project-filter
   .pr-table th,
   .pr-table td {
     padding: 8px 4px;
+  }
+
+  .pr-table thead th {
+    white-space: normal;
   }
 }
