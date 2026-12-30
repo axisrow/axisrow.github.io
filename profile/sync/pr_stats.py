@@ -277,6 +277,9 @@ def summarize(snapshot: dict) -> dict:
     return {
         "generated_at": snapshot["generated_at"],
         "generated_date": snapshot["generated_at"][:10],
+        # The exact minute of the snapshot: the numbers move with every new pull
+        # request, so a reader needs to know which moment they describe.
+        "generated_time": f'{snapshot["generated_at"][:16].replace("T", " ")} UTC',
         "handle": snapshot["handle"],
         "timezone": snapshot.get("timezone", TIMEZONE),
         "scope": scopes,
@@ -299,6 +302,10 @@ def summarize(snapshot: dict) -> dict:
         "hours": hours,
         "hours_chart": hour_chart(hours),
         "triage": {f"{row['repo']}#{row['number']}": row["triage"] for row in rows if row["merged"]},
+        # Registry keys (repo#number) GitHub confirmed as merged in a public
+        # repository: a row exists only for an entry that passed that check.
+        # The contribution list and the README render only these.
+        "confirmed": sorted(f"{row['repo']}#{row['number']}" for row in upstream if row["merged"]),
         "not_counted": snapshot.get("not_counted", 0),
         # Independent of our walk: GitHub's own result for the same fixed scope.
         "verify": {scope: search_url("is:pr is:merged " + (f"author:{snapshot['handle']} " if scope == "upstream" else "")
@@ -328,7 +335,12 @@ def _fact(node: dict) -> dict:
 
 def _lookup(owner: str, name: str, number: int) -> dict | None:
     """A registry entry the walk did not return (a co-authored PR: someone else opened it)."""
-    node = github.graphql(PULL_QUERY, {"owner": owner, "name": name, "number": number})["repository"]["pullRequest"]
+    try:
+        node = github.graphql(PULL_QUERY, {"owner": owner, "name": name, "number": number})["repository"]["pullRequest"]
+    except RuntimeError as error:
+        if "NOT_FOUND" not in str(error):
+            raise
+        return None  # gone since the repository was opened: nothing to confirm, nothing to name
     return None if node is None else _fact(node)
 
 
@@ -403,8 +415,7 @@ def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False)
         if not repo or repo["isPrivate"] is not False:
             if required:
                 raise RuntimeError(f"{slug}: not a public repository")
-            print(f"  WARNING: {slug}: not available as a public repository", file=sys.stderr)
-            return False
+            return False  # an unconfirmed upstream repository: counted later, never named
         if required and str(repo["owner"]["login"]).casefold() != handle.casefold():
             raise RuntimeError(f"{slug}: owned by {repo['owner']['login']}, not by {handle}")
         names = [node["name"] for node in _walk(LABELS_QUERY, {"owner": owner, "name": name}, ("repository", "labels"))]
@@ -423,7 +434,7 @@ def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False)
         entries = [entry for entry in registry if entry["repo"] == slug]
         # Only a public repository that GitHub still confirms counts. A private
         # or missing one stays out of the dataset — the file is published — and
-        # is reported as a number, never by name.
+        # is reported as a number, never by name (the step log is public too).
         if not open_repo(slug, required=False):
             not_counted += len(entries)
             continue
@@ -438,8 +449,6 @@ def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False)
             if fact is None and not entry.get("link_unavailable"):
                 fact = _lookup(owner, name, int(entry["pr_number"]))
             if fact is None:
-                print(f"  WARNING: {slug}#{entry['pr_number']}: registered as merged, GitHub does not confirm it; not counted",
-                      file=sys.stderr)
                 not_counted += 1
                 continue
             if not fact["merged"]:
@@ -448,8 +457,7 @@ def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False)
         for fact in found.values():  # by the handle, closed, never merged
             if fact["merged"]:
                 # Merged after the last registry sweep. The registry is the source for
-                # upstream merges (it also feeds the hero counter), so this PR waits
-                # for discover_contributions.py instead of splitting the page in two.
+                # upstream merges, so this PR waits for discover_contributions.py.
                 print(f"  WARNING: {repos[slug]}#{fact['number']}: merged, not in the registry yet", file=sys.stderr)
                 continue
             add("upstream", repos[slug], fact)
@@ -457,6 +465,9 @@ def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False)
     merged_upstream = sum(row["scope"] == "upstream" and row["merged"] for row in rows)
     if merged_upstream + not_counted != len(registry):
         raise RuntimeError(f"the registry lists {len(registry)} merged PRs; {merged_upstream} confirmed, {not_counted} left out")
+    if not_counted:
+        print(f"  WARNING: {not_counted} registered upstream PRs are not confirmed in a public repository; left out",
+              file=sys.stderr)
 
     scope = {"own": [repos[slug] for slug in own],
              "upstream": sorted(repos[slug] for slug in upstream if slug in repos)}

@@ -66,7 +66,10 @@ without changing tracked files.
 - `merged_upstream_prs` counts the verified entries in the contributions
   registry. `discover_contributions.py` adds new merged PRs from public
   repositories only (it sweeps closed PRs by the handle: the search index
-  files some merged PRs as unmerged). Mark an entry
+  files some merged PRs as unmerged). Only entries that the PR dataset
+  confirms as merged in a public repository are rendered and counted: any
+  other entry stays in `projects.json` and reaches the page, the README and
+  the logs as a count, never with its repository, number or title. Mark an entry
   with `link_unavailable` if its public URL disappears so the registry
   retains the contribution without rendering a broken link.
 

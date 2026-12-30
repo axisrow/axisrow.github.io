@@ -84,28 +84,30 @@ def merged_pull(repo: str, number: int) -> tuple[str, str] | None:
     philosophy is a confirmed merged flag — so every candidate is re-checked
     here and only a confirmed PR yields an entry. Only a public repository
     yields one too: the registry is published on the site.
+
+    Until it is confirmed, a candidate is unknown: it may come from a
+    repository that is not public, and a token with private access returns
+    those too. So no message names a candidate — the step log is public.
     """
     payload, status = github.api_get(f"repos/{repo}/pulls/{number}", tolerate=(404,))
     if payload is None:
-        print(f"  WARNING: {repo}#{number}: PR not found ({status})", file=sys.stderr)
+        print(f"  WARNING: a candidate PR cannot be read ({status})", file=sys.stderr)
         return None
     if not isinstance(payload, dict):
-        print(f"  WARNING: {repo}#{number}: unexpected PR response", file=sys.stderr)
+        print("  WARNING: a candidate PR has an unexpected response", file=sys.stderr)
         return None
     if not payload.get("merged"):
         return None  # closed without merge: the normal outcome for a candidate
     merged_at = str(payload.get("merged_at", ""))[:10]
     if not MERGED_AT_RE.fullmatch(merged_at):
-        print(f"  WARNING: {repo}#{number}: malformed merged_at {merged_at!r}", file=sys.stderr)
+        print(f"  WARNING: a candidate PR has a malformed merged_at {merged_at!r}", file=sys.stderr)
         return None
     title = str(payload.get("title", ""))
     if not title:
-        print(f"  WARNING: {repo}#{number}: PR payload has no title", file=sys.stderr)
+        print("  WARNING: a candidate PR payload has no title", file=sys.stderr)
         return None
     if (payload.get("base") or {}).get("repo", {}).get("private") is not False:
-        # The registry is public, and a token with private access also returns
-        # pull requests from private repositories — never write one of those.
-        print(f"  WARNING: {repo}#{number}: not a public repository, skipped", file=sys.stderr)
+        print("  WARNING: a candidate is not in a public repository, skipped", file=sys.stderr)
         return None
     return title, merged_at
 
@@ -146,8 +148,9 @@ def discover(config: dict) -> list[dict]:
             continue
         if (repo.rsplit("/", 1)[-1].lower(), number) in known_loose:
             print(
-                f"  WARNING: {repo}#{number}: matches a known PR under a different"
-                " org (repo renamed?) — update the registry slug by hand",
+                "  WARNING: a candidate matches a known PR under a different org"
+                " (repo renamed?) — compare the author search with the registry and"
+                " update the slug by hand",
                 file=sys.stderr,
             )
             continue
@@ -158,10 +161,7 @@ def discover(config: dict) -> list[dict]:
         try:
             confirmed = merged_pull(repo, number)
         except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as error:
-            print(
-                f"  WARNING: {repo}#{number}: could not confirm merge ({error}) — skipping",
-                file=sys.stderr,
-            )
+            print(f"  WARNING: could not confirm merge for a candidate ({error}) — skipping", file=sys.stderr)
             continue
         if confirmed is None:
             continue

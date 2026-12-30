@@ -175,7 +175,8 @@ class DiscoveryTests(unittest.TestCase):
 
         stdout, stderr = self._run(api_get)
         self.assertIn("registry up to date", stdout)
-        self.assertIn("not a public repository, skipped", stderr)
+        self.assertIn("not in a public repository, skipped", stderr)
+        self.assertNotIn("acme/secret", stderr)  # the step log is public: no name of what was skipped
         self.assertEqual(self.registry.read_text(), self.original)
 
     def test_renamed_repository_is_not_reappended(self) -> None:

@@ -445,7 +445,11 @@ test('the proof rows are labelled as a sample and backed by a full registry', as
   assert.ok(countVar, 'registry summary must carry the counter as an i18n var');
   assert.equal(Number(countVar[1]), (registry.match(/<li>/g) || []).length);
   assert.equal(Number(countVar[1]), Number(/data-profile-value="merged_upstream_prs" data-target="(\d+)">/.exec(html)[1]));
-  const entries = JSON.parse(await source('profile/projects.json')).contributions.filter(c => c.merged);
+  const registered = JSON.parse(await source('profile/projects.json')).contributions.filter(c => c.merged);
+  // The dataset holds a row only for an entry GitHub confirms as merged in a public repository.
+  const dataset = JSON.parse(await source('profile/data/pr-stats.json'));
+  const confirmed = new Set(dataset.pulls.filter((row) => row[0] === 1 && row[5] === 'm').map((row) => dataset.repos[row[1]] + '#' + row[2]));
+  const entries = registered.filter(c => confirmed.has(c.repo + '#' + c.pr_number));
   assert.equal((registry.match(/roleCoauthor/g) || []).length, entries.filter(c => c.role === 'coauthor').length);
   assert.match(registry, /id="pr-search"/);
   assert.match(registry, /class="proof-repo"/);
@@ -453,6 +457,19 @@ test('the proof rows are labelled as a sample and backed by a full registry', as
   for (const c of entries) {
     const url = 'https://github.com/' + c.repo + '/pull/' + c.pr_number + '"';
     assert.equal(registry.includes(url), !c.link_unavailable);
+  }
+  // Public only: an entry GitHub does not confirm in a public repository is a
+  // count on the page, never a name, a number, a link or a title.
+  const hidden = registered.filter(c => !confirmed.has(c.repo + '#' + c.pr_number));
+  const hiddenVar = /data-i18n="pr\.unverified" data-i18n-vars='\{"n":"(\d+)"\}'/.exec(registry);
+  assert.ok(hiddenVar, 'the page must say how many registered pull requests are not listed');
+  assert.equal(Number(hiddenVar[1]), hidden.length);
+  const shownRepos = new Set(entries.map(c => c.repo));
+  const shownTitles = entries.map(c => c.title);
+  for (const c of hidden) {
+    assert.ok(!html.includes('github.com/' + c.repo + '/pull/' + c.pr_number), 'an unconfirmed pull request is linked');
+    if (!shownTitles.some((title) => title.includes(c.title))) assert.ok(!html.includes(c.title), 'an unconfirmed title is rendered');
+    if (!shownRepos.has(c.repo)) assert.ok(!html.includes(c.repo), 'an unconfirmed repository is named');
   }
   assert.match(registry, /data-i18n="opensource\.roleFeatured"/);
 });

@@ -2,7 +2,7 @@
       <div class="pr-meter reveal">
         <div class="pr-meter-head">
           <p class="pr-eyebrow" data-i18n="pr.eyebrow">Verified pull-request counts</p>
-          <p class="pr-meta" data-i18n="pr.snapshot" data-i18n-vars='{"date":"{{ pr_stats.generated_date }}"}'>Data as of {{ pr_stats.generated_date }} (UTC), read from the GitHub API; public repositories only</p>
+          <p class="pr-meta" data-i18n="pr.snapshot" data-i18n-vars='{"time":"{{ pr_stats.generated_time }}"}'>Snapshot taken at {{ pr_stats.generated_time }}, from the GitHub API; public repositories only</p>
         </div>
         <div class="pr-grid">
           <section class="pr-panel" aria-labelledby="pr-counts-title">
@@ -19,8 +19,8 @@
                 <dd data-i18n="pr.byAccount" data-i18n-vars='{"handle":"{{ pr_stats.handle }}","mine":"{{ pr_stats.upstream.by_handle }}","others":"{{ pr_stats.upstream.by_others }}"}'>opened by the {{ pr_stats.handle }} account: {{ pr_stats.upstream.by_handle }} · by other accounts: {{ pr_stats.upstream.by_others }}</dd>
               </div>
             </dl>
-{% if pr_stats.not_counted %}
-            <p class="pr-note" data-i18n="pr.unverified" data-i18n-vars='{"n":"{{ pr_stats.not_counted }}"}'>{{ pr_stats.not_counted }} merged upstream PRs from the registry are not counted here: their repository is not public or GitHub no longer confirms the merge.</p>
+{% if contributions_registry.hidden_count %}
+            <p class="pr-note" data-i18n="pr.unverified" data-i18n-vars='{"n":"{{ contributions_registry.hidden_count }}"}'>{{ contributions_registry.hidden_count }} registered upstream PRs are not shown or counted on this page: their repository is not public or GitHub no longer confirms the merge.</p>
 {% endif %}
             <div class="pr-table-wrap" role="region" aria-labelledby="pr-table-counts" tabindex="0">
             <table class="pr-table">
@@ -132,7 +132,7 @@
         </div>
         <p class="pr-meta pr-foot">
           <span data-i18n="pr.scopeNote" data-i18n-vars='{"own":"{{ pr_stats.scope.own | length }}","up":"{{ pr_stats.scope.upstream | length }}"}'>Scope: {{ pr_stats.scope.own | length }} own repositories and {{ pr_stats.scope.upstream | length }} upstream repositories of the public portfolio; nothing else is counted.</span>
-          <span data-i18n="pr.verify">Check the same scope on GitHub (its search index may lag a little):</span>
+          <span data-i18n="pr.verify">Check the same scope on GitHub. Its search index lags behind live data and files some merged PRs as unmerged, so its count can differ from this snapshot:</span>
           <a href="{{ pr_stats.verify.own }}" target="_blank" rel="noopener" data-i18n="pr.scope.own">Own repositories</a> ·
           <a href="{{ pr_stats.verify.upstream }}" target="_blank" rel="noopener" data-i18n="pr.scope.upstream">Upstream</a>
         </p>
@@ -141,6 +141,9 @@
       <div class="pr-meter reveal">
         <p class="pr-eyebrow" data-i18n="pr.eyebrow">Verified pull-request counts</p>
         <p class="pr-note" data-i18n="pr.unknown">Pull-request counts are not available yet: the public dataset has not been collected. No number is shown until it can be verified.</p>
+{% if contributions_registry.hidden_count %}
+        <p class="pr-note" data-i18n="pr.unverified" data-i18n-vars='{"n":"{{ contributions_registry.hidden_count }}"}'>{{ contributions_registry.hidden_count }} registered upstream PRs are not shown or counted on this page: their repository is not public or GitHub no longer confirms the merge.</p>
+{% endif %}
       </div>
 {% endif %}
       <details class="proof-all reveal">

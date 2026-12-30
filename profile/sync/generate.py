@@ -166,19 +166,36 @@ def write_output(path: Path, content: str) -> Path:
     return path
 
 
-def contributions_registry(cfg: dict) -> dict:
-    """Validate the contributions registry and derive its aggregates.
+def confirmed_entries(pr_stats: dict | None) -> set[tuple[str, int]]:
+    """Registry keys GitHub confirmed as merged in a public repository.
+
+    ``pr_stats.py`` writes a dataset row only for an entry that passed its
+    public-repository check and that GitHub still reports as merged, so the
+    confirmed set is derived from the committed dataset and needs no request.
+    Without a dataset nothing is confirmed.
+    """
+    return {(repo, int(number)) for repo, number in
+            (key.rsplit("#", 1) for key in (pr_stats or {}).get("confirmed", []))}
+
+
+def contributions_registry(cfg: dict, confirmed: set[tuple[str, int]] | None = None) -> dict:
+    """Validate the contributions registry and derive its public aggregates.
 
     The registry in projects.json is the single source of truth for merged
     upstream PRs: every entry carries a unique ``repo + pr_number`` key, a
     confirmed ``merged`` flag with its ``merged_at`` date and the
-    contributor's ``role``. The counter is
-    derived from the same set the site renders, so they can never disagree.
-    Raises on duplicate keys instead of silently double counting.
+    contributor's ``role``. The counter is derived from the same set the site
+    renders, so they can never disagree. Raises on duplicate keys instead of
+    silently double counting.
+
+    Only an entry in ``confirmed`` is rendered: name, number and title of every
+    other entry stay in the registry file and reach the page as a count alone.
+    The entry may have been real when it was added, but the site is public and
+    GitHub no longer confirms it in a public repository.
 
     Deliberately offline: merge status is verified data committed to the
-    registry, not re-fetched here, so a transient GitHub API failure can
-    never replace the confirmed list/counter with zero or a partial result.
+    registry and the dataset, not re-fetched here, so a transient GitHub API
+    failure can never replace the confirmed list/counter with a partial result.
     """
     contributions = cfg["contributions"]
     seen: set[tuple[str, int]] = set()
@@ -191,7 +208,19 @@ def contributions_registry(cfg: dict) -> dict:
             raise ValueError(f"{key[0]}#{key[1]}: unknown role {entry.get('role')!r}")
         if entry.get("merged") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(entry.get("merged_at"))):
             raise ValueError(f"{key[0]}#{key[1]}: missing or malformed merged_at {entry.get('merged_at')!r}")
-    merged = [entry for entry in contributions if entry.get("merged")]
+    if confirmed is None:
+        confirmed = confirmed_entries(cfg.get("pr_stats"))
+
+    def is_confirmed(entry: dict) -> bool:
+        return (str(entry["repo"]), int(entry["pr_number"])) in confirmed
+
+    registered = [entry for entry in contributions if entry.get("merged")]
+    merged = [entry for entry in registered if is_confirmed(entry)]
+    hidden_featured = sum(1 for entry in registered if entry.get("featured") and not is_confirmed(entry))
+    if hidden_featured:
+        # A proof row is hand-maintained markup outside the generated block.
+        print(f"  WARNING: {hidden_featured} featured proof rows point at entries GitHub does not"
+              " confirm in a public repository; remove them by hand", file=sys.stderr)
     # The registry reads as a changelog: newest merge first.
     merged.sort(key=lambda entry: entry["merged_at"], reverse=True)
     featured = [entry for entry in merged if entry.get("featured")]
@@ -203,6 +232,7 @@ def contributions_registry(cfg: dict) -> dict:
         "merged": merged,
         "featured": featured,
         "merged_count": len(merged),
+        "hidden_count": len(registered) - len(merged),
     }
 
 
@@ -252,7 +282,12 @@ def main() -> int:
 
     cfg["cases_by_project"] = {c["project"]: c for c in cfg.get("cases", [])}
 
-    # Counter first: it must come from the same verified registry the site
+    # Counter, period table, label triage and hour histogram: one view of the
+    # same committed dataset, so none of them can disagree with another. It
+    # also says which registry entries GitHub confirms in a public repository.
+    cfg["pr_stats"] = load_pr_stats()
+
+    # Counter first: it must come from the same confirmed registry the site
     # and README render, never from a hand-maintained number in projects.json.
     registry = contributions_registry(cfg)
     cfg["stats"] = dict(cfg["stats"], merged_upstream_prs=registry["merged_count"])
@@ -266,10 +301,6 @@ def main() -> int:
     history = load_history()
     if history is not None:
         cfg["star_history"] = history
-
-    # Counter, period table, label triage and hour histogram: one view of the
-    # same committed dataset, so none of them can disagree with another.
-    cfg["pr_stats"] = load_pr_stats()
 
     # README — plain text/markdown, no autoescaping. Canonical README style has
     # no trailing periods in descriptions; the site uses them. Strip in-template.
