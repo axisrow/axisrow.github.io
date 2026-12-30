@@ -104,12 +104,12 @@ def public_snapshot(handle: str, selected: list[str]) -> dict:
             continue
         name, stars = repo["name"], repo["stargazers_count"]
         if type(stars) is not int or stars < 0 or type(repo["fork"]) is not bool:
-            raise ValueError(f"Invalid repository metadata for {name}")
+            raise github.SyncRefused("a public repository in the inventory has invalid metadata")
         counts[name] = stars
         if stars and not repo["fork"]:
             originals.add(name)
     if not counts:
-        raise ValueError("Empty public repository inventory")
+        raise github.SyncRefused("Empty public repository inventory")
     return {
         "stars_earned": sum(counts.values()),
         "starred_projects": len(originals),
@@ -139,7 +139,7 @@ def get_contribution_stars(repos: list[str]) -> dict[str, int]:
         try:
             data, _ = github.api_get(f"repos/{repo}")
             if not isinstance(data, dict) or not isinstance(data.get("stargazers_count"), int):
-                raise ValueError("missing integer stargazers_count")
+                raise github.SyncRefused("missing integer stargazers_count")
             stars[repo] = int(data["stargazers_count"])
             print(f"  {repo}: {stars[repo]}★", file=sys.stderr)
         except Exception as e:
@@ -205,12 +205,12 @@ def contributions_registry(cfg: dict, confirmed: set[tuple[str, int]] | None = N
         # An invalid registry is rejected, but never by naming the entry: it
         # may be one GitHub does not confirm in a public repository.
         if key in seen:
-            raise ValueError(f"duplicate contribution key: registry entry {position}")
+            raise github.SyncRefused(f"duplicate contribution key: registry entry {position}")
         seen.add(key)
         if entry.get("merged") and entry.get("role") not in ("author", "coauthor"):
-            raise ValueError(f"registry entry {position}: unknown role")
+            raise github.SyncRefused(f"registry entry {position}: unknown role")
         if entry.get("merged") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(entry.get("merged_at"))):
-            raise ValueError(f"registry entry {position}: missing or malformed merged_at")
+            raise github.SyncRefused(f"registry entry {position}: missing or malformed merged_at")
     # The discovery gate calls this with no dataset at all: nothing is confirmed
     # there, which is not a finding about the registry.
     with_dataset = confirmed is not None or cfg.get("pr_stats") is not None

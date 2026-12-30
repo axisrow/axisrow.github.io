@@ -234,6 +234,38 @@ class FailurePathSentinelTests(unittest.TestCase):
         self.assertEqual(github.describe(RuntimeError(PRIVATE_REPO)), "RuntimeError")
         self.assertEqual(github.describe(KeyError(PRIVATE_NUMBER)), "KeyError")
 
+    def test_the_syncs_own_refusals_reach_the_log_with_their_text(self) -> None:
+        """A refusal written by the sync is safe by construction and is the only
+        thing that tells the owner which refusal happened, so the log quotes it.
+        Anything raised by GitHub or the standard library is still reduced to
+        its type."""
+        refusal = github.SyncRefused("a portfolio card is not a public repository")
+        self.assertEqual(github.describe(refusal), "a portfolio card is not a public repository")
+        self.assertIsInstance(refusal, (RuntimeError, ValueError))
+        seen = {"repository": {"isPrivate": True, "nameWithOwner": PRIVATE_REPO, "owner": {"login": SENTINEL}}}
+        public_and_empty = {"repository": {"isPrivate": False, "nameWithOwner": PRIVATE_REPO, "owner": {"login": SENTINEL},
+                                           "labels": {"totalCount": 0, "pageInfo": PAGE, "nodes": []},
+                                           "pullRequests": {"totalCount": 0, "pageInfo": PAGE, "nodes": []}}}
+        cases = [  # previous snapshot, what GitHub answers, what the owner must read
+            (None, seen, "a portfolio card is not a public repository"),
+            ({"repos": [PRIVATE_REPO], "pulls": [[0, 0, number, SENTINEL, "2026-10-01T10:00:00Z", "c", []]
+                                                 for number in range(10)]},
+             public_and_empty, "a scoped repository lists 0 closed PRs, previously 10 (use --allow-shrink if real)"),
+        ]
+        for previous, answer, expected in cases:
+            with self.subTest(expected=expected), TemporaryDirectory() as tmp:
+                err = io.StringIO()
+                target = Path(tmp) / "pr-stats.json"
+                target.write_text(json.dumps(previous or {}))
+                (Path(tmp) / "projects.json").write_text(json.dumps(
+                    {"handle": SENTINEL, "projects": {"Tools": ["not-public"]}, "contributions": []}))
+                with mock.patch.object(pr_stats, "ROOT", Path(tmp)), \
+                        mock.patch.object(pr_stats.github, "graphql", mock.Mock(return_value=answer)), \
+                        contextlib.redirect_stderr(err):
+                    self.assertEqual(pr_stats.main(["--out", str(target)]), 0)
+                self.assertIn(f"PR dataset not updated ({expected})", err.getvalue())
+                assert_no_needle(self, err.getvalue(), "collector stderr")
+
     def test_collector_logs_no_identifier_on_failure(self) -> None:
         not_found = RuntimeError(f"GraphQL request failed: [{{'type': 'NOT_FOUND',"
                                  f" 'message': \"Could not resolve to a Repository with the name '{PRIVATE_REPO}'.\"}}]")
@@ -354,7 +386,8 @@ class FailurePathSentinelTests(unittest.TestCase):
             with mock.patch.object(generate, "ROOT", Path(tmp) / "sync"), contextlib.redirect_stderr(err):
                 status = generate.main(["--offline", "--out-dir", str(Path(tmp) / "out")])
             self.assertEqual(status, 1)
-            self.assertIn("profile sync failed (ValueError)", err.getvalue())
+            # The owner learns which entry is broken by position, never by name.
+            self.assertIn("profile sync failed (duplicate contribution key: registry entry 1)", err.getvalue())
             self.assertNotIn("Traceback", err.getvalue())
             assert_no_needle(self, err.getvalue(), "renderer stderr")
 
@@ -378,7 +411,8 @@ class FailurePathSentinelTests(unittest.TestCase):
                     contextlib.redirect_stderr(err):
                 with self.assertRaises(SystemExit) as stopped:
                     runpy.run_path(script, run_name="__main__")
-            self.assertEqual(stopped.exception.code, "ERROR: contributions discovery failed (ValueError)")
+            self.assertEqual(stopped.exception.code,
+                             "ERROR: contributions discovery failed (duplicate contribution key: registry entry 1)")
             self.assertEqual(target.read_text(), original)
             assert_no_needle(self, err.getvalue(), "discovery stderr")
             assert_no_needle(self, out.getvalue(), "discovery stdout")

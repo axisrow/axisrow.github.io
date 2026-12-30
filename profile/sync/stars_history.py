@@ -77,7 +77,7 @@ def owned_original_repositories(handle: str) -> list[dict]:
     ]
 
 
-def star_dates(repo: str, start: date) -> Counter[date]:
+def star_dates(repo: str, start: date, *, public: bool = False) -> Counter[date]:
     try:
         events = paged(f"repos/{repo}/stargazers", "application/vnd.github.star+json")
     except urllib.error.HTTPError as error:
@@ -86,7 +86,9 @@ def star_dates(repo: str, start: date) -> Counter[date]:
         # skipped private repo must not make the daily site sync fail.
         if error.code not in {403, 404}:
             raise
-        print(f"  WARNING: {repo}: cannot enumerate stargazers ({error.code})", file=sys.stderr)
+        # The publish log is public: name the repository only when GitHub reports it as public.
+        label = repo if public else "a repository that is not public"
+        print(f"  WARNING: {label}: cannot enumerate stargazers ({error.code})", file=sys.stderr)
         return Counter()
     dates: Counter[date] = Counter()
     for event in events:
@@ -108,11 +110,12 @@ def build_history(handle: str, start: date, target_initial_total: int, history: 
     events: Counter[date] = Counter()
     for repo in repos:
         full_name = str(repo["full_name"])
-        repo_events = star_dates(full_name, start)
+        public = repo.get("private") is False
+        repo_events = star_dates(full_name, start, public=public)
         events.update(repo_events)
         # The publish log is public, and the token's inventory can list repositories
         # that are not: name one only when GitHub reports it as public.
-        label = full_name if repo.get("private") is False else "a repository that is not public"
+        label = full_name if public else "a repository that is not public"
         print(f"  {label}: {sum(repo_events.values())} events since {start}", file=sys.stderr)
 
     today = datetime.now(UTC).date()

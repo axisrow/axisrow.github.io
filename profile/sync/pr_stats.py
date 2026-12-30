@@ -317,21 +317,21 @@ def summarize(snapshot: dict) -> dict:
 def _fact(node: dict) -> dict:
     """The public fields the dataset keeps for one closed PR.
 
-    Error messages carry no repository and no node content: a node can be
-    refused before anything is known about where it comes from.
+    Error messages quote nothing from the node: a node can be refused before
+    anything is known about where it comes from, and its fields are not ours.
     """
     if not isinstance(node, dict) or type(node.get("databaseId")) is not int:
-        raise RuntimeError("malformed pull request node")
+        raise github.SyncRefused("malformed pull request node")
     merged_at = node.get("mergedAt")
     if (node.get("state") == "MERGED") != (merged_at is not None):
-        raise RuntimeError(f"PR {node.get('number')}: state and mergedAt disagree")
+        raise github.SyncRefused("a pull request node has state and mergedAt in disagreement")
     at = merged_at or node.get("closedAt")
     if not isinstance(at, str):
-        raise RuntimeError(f"PR {node.get('number')}: not a closed pull request")
+        raise github.SyncRefused("a pull request node is not a closed pull request")
     labels = node.get("labels") or {}
     names = [label["name"] for label in labels.get("nodes", [])]
     if labels.get("totalCount", 0) > len(names):
-        raise RuntimeError(f"PR {node.get('number')}: more than {len(names)} labels")
+        raise github.SyncRefused("a pull request node carries more labels than were read")
     return {"id": node["databaseId"], "number": int(node["number"]), "at": at,
             "merged": merged_at is not None,
             "author": (node.get("author") or {}).get("login"), "labels": names}
@@ -368,7 +368,7 @@ def _walk(query: str, variables: dict, path: tuple[str, ...]) -> list[dict]:
             break
         after = data["pageInfo"]["endCursor"]
     if len(nodes) < total:
-        raise RuntimeError(f"read {len(nodes)} of {total} nodes in one connection")
+        raise github.SyncRefused(f"read {len(nodes)} of {total} nodes in one connection")
     return nodes
 
 
@@ -391,7 +391,7 @@ def _guard_against_shrink(rows: list[dict], previous: dict | None, allow_shrink:
     for repo, count in before.items():
         if repo in scope["own"] + scope["upstream"] and after[repo] < count - SHRINK_TOLERANCE:
             # No name: a repository can stop being public between two runs.
-            raise RuntimeError(f"a scoped repository lists {after[repo]} closed PRs, previously {count}"
+            raise github.SyncRefused(f"a scoped repository lists {after[repo]} closed PRs, previously {count}"
                                " (use --allow-shrink if real)")
 
 
@@ -420,10 +420,10 @@ def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False)
             repo = None
         if not repo or repo["isPrivate"] is not False:
             if required:
-                raise RuntimeError("a portfolio card is not a public repository")
+                raise github.SyncRefused("a portfolio card is not a public repository")
             return False  # an unconfirmed upstream repository: counted later, never named
         if required and str(repo["owner"]["login"]).casefold() != handle.casefold():
-            raise RuntimeError("a portfolio card is owned by another account")
+            raise github.SyncRefused("a portfolio card is owned by another account")
         names = [node["name"] for node in _walk(LABELS_QUERY, {"owner": owner, "name": name}, ("repository", "labels"))]
         repos[slug] = repo["nameWithOwner"]
         typed = {n for n in names if LABEL_TYPES.get(norm_label(n))}
@@ -460,7 +460,7 @@ def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False)
                 not_counted += 1
                 continue
             if not fact["merged"]:
-                raise RuntimeError("a registry entry is not reported as merged by GitHub in a public repository")
+                raise github.SyncRefused("a registry entry is not reported as merged by GitHub in a public repository")
             add("upstream", slug, fact)  # the registry slug, not the current name: see scope below
         for fact in found.values():  # by the handle, closed, never merged
             if fact["merged"]:
@@ -472,7 +472,7 @@ def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False)
 
     merged_upstream = sum(row["scope"] == "upstream" and row["merged"] for row in rows)
     if merged_upstream + not_counted != len(registry):
-        raise RuntimeError(f"the registry lists {len(registry)} merged PRs; {merged_upstream} confirmed, {not_counted} left out")
+        raise github.SyncRefused(f"the registry lists {len(registry)} merged PRs; {merged_upstream} confirmed, {not_counted} left out")
     if not_counted:
         print(f"  WARNING: {not_counted} registered upstream PRs are not confirmed in a public repository; left out",
               file=sys.stderr)

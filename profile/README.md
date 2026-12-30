@@ -98,10 +98,12 @@ triage and the hour histogram. The daily publish runs
   usable label is "undefined", and the reason is kept and shown.
 - On any API failure the committed snapshot stays and the page keeps showing
   it under its own date. A missing or unreadable file renders as unknown.
-- No sync log names what is not confirmed. A failure is reported by exception
-  type and HTTP status only (`github.describe`), an invalid registry is
-  rejected by entry position, and an uncaught error ends the script with one
-  sanitized line instead of a traceback.
+- No sync log names what is not confirmed. A refusal raised by the sync itself
+  (`github.SyncRefused`) is quoted in the log — its message is written in this
+  package, safe by construction and says what to do; an invalid registry is
+  rejected by entry position. Any other failure is reported by exception type
+  and HTTP status only (`github.describe`), and an uncaught error ends the
+  script with one sanitized line instead of a traceback.
 
 ### Known blocker: the raw registry is still published
 

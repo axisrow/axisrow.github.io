@@ -65,7 +65,7 @@ def search_merged_pulls(handle: str) -> list[dict]:
             f"search/issues?q={query}&sort=created&order=desc&per_page=100&page={page}"
         )
         if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
-            raise RuntimeError("Expected a search response")
+            raise github.SyncRefused("Expected a search response")
         batch = payload["items"]
         items.extend(batch)
         if len(batch) < 100:
