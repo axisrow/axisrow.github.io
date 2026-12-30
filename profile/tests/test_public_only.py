@@ -5,16 +5,20 @@ invented; no real repository is read."""
 from __future__ import annotations
 
 import contextlib
+import html as html_module
 import io
 import json
+import re
 import runpy
 import shutil
 import sys
 import unittest
+import unicodedata
 import urllib.error
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
+from urllib.parse import unquote
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
@@ -418,8 +422,59 @@ class FailurePathSentinelTests(unittest.TestCase):
             assert_no_needle(self, out.getvalue(), "discovery stdout")
 
 
+_JS_ESCAPE = re.compile(r"\\(?:u\{([0-9a-fA-F]{1,6})\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|/)")
+_TAG = re.compile(r"<[^>]*>")
+_ATTRIBUTE = re.compile(
+    r"""(?:href|src|srcset|poster|alt|title|content|value|aria-[\w-]+|data-[\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""",
+    re.IGNORECASE,
+)
+_INVISIBLE = re.compile(r"[\u00ad\u061c\u180e\u200b-\u200f\u2060-\u2064\u206a-\u206f\ufeff]")
+
+
+def canonical(text: str) -> str:
+    """Everything a browser may turn into visible or navigable text, in one form.
+
+    Escapes come off in the order a stack unwinds them: JavaScript and percent
+    escapes first, then HTML entities as many times as they were encoded. What
+    is left is normalised to one Unicode form, lower-cased and stripped of
+    invisible characters, so an identifier cannot hide behind a look-alike.
+    """
+    def unescape(match: re.Match[str]) -> str:
+        if match.group(0) == "\\/":
+            return "/"
+        return chr(min(int(next(group for group in match.groups() if group), 16), 0x10FFFF))
+
+    text = unquote(_JS_ESCAPE.sub(unescape, text))
+    for _ in range(4):
+        unescaped = html_module.unescape(text)
+        if unescaped == text:
+            break
+        text = unescaped
+    text = _INVISIBLE.sub("", unicodedata.normalize("NFKC", text)).casefold()
+    return " ".join(text.split())
+
+
+def readings(name: str, text: str) -> set[str]:
+    """The canonical forms of one artifact file.
+
+    For markup: the text a visitor reads, joined both ways a tag boundary can
+    join words, every attribute a link or image may carry, and the raw source.
+    For anything else: the file itself.
+    """
+    if not name.endswith((".html", ".svg", ".xml")):
+        return {canonical(text)}
+    attributes = " ".join(m.group(1) or m.group(2) or m.group(3) or "" for m in _ATTRIBUTE.finditer(text))
+    pieces = _TAG.sub("\x00", text).split("\x00")
+    return {canonical("".join(pieces)), canonical(" ".join(pieces)), canonical(attributes), canonical(text)}
+
+
 def artifact_leaks(artifact: Path, needles: list[str]) -> list[str]:
-    """Built artifact files whose text carries one of the needles."""
+    """Built artifact files in which any reading carries one of the needles.
+
+    It reports file names only: on real data both the needle and the text are
+    things that must never reach a log.
+    """
+    wanted = [canonical(needle) for needle in needles]
     found = []
     for path in sorted(artifact.rglob("*")):
         if not path.is_file():
@@ -428,8 +483,9 @@ def artifact_leaks(artifact: Path, needles: list[str]) -> list[str]:
             text = path.read_bytes().decode("utf-8")
         except UnicodeDecodeError:
             continue  # images, fonts, video
-        if any(needle in text for needle in needles):
-            found.append(path.relative_to(artifact).as_posix())
+        name = path.relative_to(artifact).as_posix()
+        if any(needle in reading for reading in readings(name, text) for needle in wanted):
+            found.append(name)
     return found
 
 
@@ -438,7 +494,11 @@ class ArtifactBoundaryTests(unittest.TestCase):
         """Build the real Pages artifact and read every text file in it — the
         generated page and the hand-maintained sources alike (proof rows,
         dictionaries, static pages): nothing may name an entry the dataset
-        does not confirm, and no profile source file may ship."""
+        does not confirm, and no profile source file may ship.
+
+        The reading is canonical (``readings``): entities, escapes, case,
+        look-alike characters and tag boundaries cannot hide a reference. A
+        failure names the file alone — never the entry it carries."""
         cfg = json.loads((PROJECT_ROOT / "profile" / "projects.json").read_text())
         dataset = json.loads((PROJECT_ROOT / "profile" / "data" / "pr-stats.json").read_text())
         shown = {(dataset["repos"][row[1]], row[2]) for row in dataset["pulls"] if row[0] == 1 and row[5] == "m"}
@@ -447,6 +507,7 @@ class ArtifactBoundaryTests(unittest.TestCase):
         # ``hidden`` may be empty on a clean registry; the loop below then checks
         # nothing, and the positive control below still proves the scanner works.
         needles = [f'{e["repo"]}/pull/{e["pr_number"]}' for e in hidden]
+        needles += [f'{e["repo"]}#{e["pr_number"]}' for e in hidden]
         needles += [e["title"] for e in hidden if not any(shown_title.count(e["title"]) for shown_title in shown_titles)]
         needles += sorted({e["repo"] for e in hidden} - {repo for repo, _ in shown})
 
@@ -474,6 +535,52 @@ class ArtifactBoundaryTests(unittest.TestCase):
             page = artifact / "index.html"
             page.write_text(page.read_text() + f'<a href="https://github.com/{PRIVATE_REPO}/pull/{PRIVATE_NUMBER}">{PRIVATE_TITLE}</a>')
             self.assertEqual(artifact_leaks(artifact, [PRIVATE_REPO, PRIVATE_TITLE, str(PRIVATE_NUMBER)]), ["index.html"])
+
+
+class ArtifactBoundaryEvasionTests(unittest.TestCase):
+    """Invented data only. A hand-maintained reference to an entry the dataset
+    does not confirm must not slip past the Pages boundary however it is spelled."""
+
+    def planted(self, **files: str) -> Path:
+        artifact = Path(self.enterContext(TemporaryDirectory()))
+        for name, text in files.items():
+            (artifact / name).parent.mkdir(parents=True, exist_ok=True)
+            (artifact / name).write_text(text)
+        return artifact
+
+    def test_entities_escapes_and_case_do_not_hide_a_reference(self) -> None:
+        artifact = self.planted(
+            **{
+                "index.html": '<a class="proof-row" '
+                              'href="https://github.com/&#83;ENTINEL&#x2d;7f3a/not&#45;public/pull/424&#50;42">'
+                              f'<span>{PRIVATE_TITLE}</span></a>\n',
+                "i18n.js": '"opensource.row9Status": "\\u004derged \\u00b7 SENTINEL\\u002d7f3a/not-public#424242",\n',
+            },
+        )
+        # A plain substring check sees neither one.
+        self.assertNotIn(PRIVATE_REPO, (artifact / "index.html").read_text())
+        self.assertNotIn(PRIVATE_REPO, (artifact / "i18n.js").read_text())
+        self.assertEqual(artifact_leaks(artifact, [f"{PRIVATE_REPO}/pull/{PRIVATE_NUMBER}"]), ["index.html"])
+        self.assertEqual(artifact_leaks(artifact, [f"{PRIVATE_REPO}#{PRIVATE_NUMBER}"]), ["i18n.js"])
+
+    def test_visible_text_is_read_the_way_a_visitor_sees_it(self) -> None:
+        note = "SENTINEL hand maintained note"
+        artifact = self.planted(
+            **{
+                # A full-width letter, entities, a zero-width space and tag boundaries
+                # inside the word; and a line break plus a non-breaking space inside a
+                # phrase: each is one visible text.
+                "index.html": "<article class=\"proof-row\">\n  <p>ＳENTINEL&#x2D;7f3a&#8203;-priv<b>ate</b>&#45;ti<i>tle</i></p>\n"
+                              "  <p>sentinel&nbsp;hand\n  maintained <em>note</em></p>\n</article>\n",
+                "ao/notes.html": f'<a href="https://github.com/{SENTINEL}/not%2Dpublic/pull/{PRIVATE_NUMBER}">notes</a>\n',
+            },
+        )
+        self.assertNotIn(PRIVATE_TITLE, (artifact / "index.html").read_text())
+        self.assertNotIn(PRIVATE_REPO, (artifact / "ao/notes.html").read_text())
+        self.assertEqual(artifact_leaks(artifact, [PRIVATE_TITLE]), ["index.html"])
+        self.assertEqual(artifact_leaks(artifact, [note]), ["index.html"])
+        self.assertEqual(artifact_leaks(artifact, [f"{PRIVATE_REPO}/pull/{PRIVATE_NUMBER}"]), ["ao/notes.html"])
+        self.assertEqual(artifact_leaks(artifact, [PUBLIC_REPO]), [])  # a confirmed repository is no needle
 
 
 if __name__ == "__main__":

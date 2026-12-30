@@ -7,6 +7,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
@@ -234,13 +235,19 @@ class ContributionsRegistryTests(unittest.TestCase):
             "README.md": readme,
             "pr-stats.json": (PROJECT_ROOT / "profile" / "data" / "pr-stats.json").read_text(),
         }
-        for name, text in outputs.items():
-            for entry in hidden:
-                self.assertNotIn(f'{entry["repo"]}/pull/{entry["pr_number"]}', text, name)
-                if entry["title"] not in shown_titles:
-                    self.assertNotIn(entry["title"], text, name)
-            for repo in {e["repo"] for e in hidden} - set(registry["groups"]):
-                self.assertNotIn(repo, text, name)
+        # One scanner for everything that ships, with the same canonical reading
+        # of markup as the Pages boundary test.
+        from profile.tests.test_public_only import artifact_leaks
+
+        needles = [f'{entry["repo"]}/pull/{entry["pr_number"]}' for entry in hidden]
+        needles += [entry["title"] for entry in hidden if entry["title"] not in shown_titles]
+        needles += sorted({entry["repo"] for entry in hidden} - set(registry["groups"]))
+        with TemporaryDirectory() as tmp:
+            for name, text in outputs.items():
+                (Path(tmp) / name).write_text(text)
+            # On real data neither the identifier nor the text may be printed:
+            # a failure names the file alone.
+            self.assertEqual(artifact_leaks(Path(tmp), needles), [])
         self.assertEqual(registry["hidden_count"], len(hidden))
 
     def test_an_entry_added_after_the_snapshot_is_counted_not_rendered(self) -> None:
