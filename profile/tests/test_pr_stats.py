@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest import mock
 
 from profile.sync import pr_stats
+from profile.sync.generate import contributions_registry  # noqa: E402
 from profile.sync.pr_stats import SCOPES, categorize, collect, is_night, local_hour, main, summarize
 
 NOW = datetime(2026, 12, 30, 12, 0, tzinfo=UTC)
@@ -128,6 +129,20 @@ class CollectTests(unittest.TestCase):
         fake = FakeGitHub(repos={"axisrow/alpha": ALPHA}, pulls={"axisrow/alpha": [node(1, merged=False, state="OPEN")]})
         with self.assertRaisesRegex(RuntimeError, "not a closed pull request"):
             collected(fake, config())
+
+    def test_a_renamed_upstream_repository_keeps_its_entries_confirmed(self):
+        # GitHub resolves the registry's old slug to the new name. Upstream rows keep
+        # the slug, so the renderer still matches them entry by entry.
+        fake = FakeGitHub(repos={"acme/old": dict(UP, name="acme/new")}, pulls={"acme/old": [node(7), node(8, merged=False)]})
+        cfg = config(cards=(), contributions=[entry("acme/old", 7)])
+        snapshot = collected(fake, cfg)
+        self.assertEqual([row[2] for row in snapshot["pulls"] if row[0] == 1], [7, 8])
+        self.assertEqual({snapshot["repos"][row[1]] for row in snapshot["pulls"]}, {"acme/old"})
+        view = summarize(snapshot)
+        self.assertEqual((view["confirmed"], view["scope"]["upstream"]), (["acme/old#7"], ["acme/old"]))
+        cfg["pr_stats"] = view
+        registry = contributions_registry(cfg)
+        self.assertEqual((registry["merged_count"], registry["hidden_count"]), (1, 0))
 
     def test_registry_that_github_no_longer_confirms_fails_instead_of_guessing(self):
         fake = FakeGitHub(repos={"axisrow/alpha": ALPHA, "acme/up": UP}, pulls={"acme/up": [node(7, merged=False)]})

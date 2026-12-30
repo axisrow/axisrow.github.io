@@ -86,6 +86,8 @@ triage and the hour histogram. The daily publish runs
   repository of the handle fails the run. A registered upstream merge counts
   only while GitHub still confirms it in a public repository; what cannot be
   confirmed is left out of the file and shown as a number, never by name.
+  Upstream rows carry the slug written in the registry, not GitHub's current
+  name, so a renamed or transferred repository stays matched to its entries.
 - A PR is merged exactly when GitHub reports `merged_at`. A closed PR without
   it is kept apart and never counted as accepted. Every run rebuilds the whole
   file, so a repeated run cannot count a PR twice.

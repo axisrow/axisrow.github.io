@@ -224,7 +224,9 @@ class ContributionsRegistryTests(unittest.TestCase):
         registry = _registry(cfg)
         confirmed = confirmed_entries(cfg["pr_stats"])
         hidden = [e for e in cfg["contributions"] if e.get("merged") and (e["repo"], e["pr_number"]) not in confirmed]
-        self.assertGreater(len(hidden), 0)  # the real registry holds such entries; nothing about them may ship
+        # No requirement on ``hidden`` being non-empty: a clean registry is the
+        # goal. The branch with hidden entries is covered on synthetic data by
+        # test_unconfirmed_entry_is_hidden_and_only_counted.
         shown_titles = {e["title"] for e in cfg["contributions"] if (e["repo"], e["pr_number"]) in confirmed}
         readme = _render("README.md.j2", dict(cfg, contributions_registry=registry, stars=cfg["stats"]["project_stars"]))
         outputs = {
@@ -241,6 +243,26 @@ class ContributionsRegistryTests(unittest.TestCase):
                 self.assertNotIn(repo, text, name)
         self.assertEqual(registry["hidden_count"], len(hidden))
 
+    def test_an_entry_added_after_the_snapshot_is_counted_not_rendered(self) -> None:
+        """A hand-added co-author entry, or one discovery added after a failed
+        refresh, is newer than the snapshot. It is hidden and counted, and the
+        page stays consistent instead of failing the daily publish."""
+        before = _registry()["hidden_count"]
+        cfg = _confirmed_cfg()
+        cfg["contributions"].append({"repo": "acme/coauthored", "pr_number": 1, "title": "synthetic co-author entry",
+                                     "merged": True, "merged_at": "2026-01-01", "role": "coauthor", "featured": False})
+        registry = _registry(cfg)
+        assert cfg["pr_stats"] is not None
+        self.assertEqual(registry["merged_count"], cfg["pr_stats"]["upstream"]["merged"])
+        self.assertEqual(registry["hidden_count"], before + 1)
+        cfg["stats"] = dict(cfg["stats"], merged_upstream_prs=registry["merged_count"])
+        cfg["contributions_registry"] = registry
+        page = _render("contributions.html.j2", cfg)
+        self.assertEqual(page.count("<li>"), registry["merged_count"])
+        self.assertNotIn("synthetic co-author entry", page)
+        self.assertNotIn("acme/coauthored", page)
+        self.assertIn(f'"n":"{registry["hidden_count"]}"', page)
+
     def test_counter_block_and_registry_list_tell_the_same_story(self) -> None:
         """The counter block is rendered from profile/data/pr-stats.json: its
         upstream merged count is the confirmed registry, the label categories
@@ -254,7 +276,15 @@ class ContributionsRegistryTests(unittest.TestCase):
         block = html[: html.index('<details class="proof-all')]
         registry = _registry()
         self.assertEqual(view["upstream"]["merged"], registry["merged_count"])
-        self.assertEqual(view["not_counted"], registry["hidden_count"])
+        registered = sum(1 for c in _load_cfg()["contributions"] if c["merged"])
+        if registered == view["upstream"]["merged"] + view["not_counted"]:
+            # The registry has not changed since the snapshot: what is hidden is
+            # exactly what GitHub did not confirm then.
+            self.assertEqual(registry["hidden_count"], view["not_counted"])
+        # Otherwise the registry moved on after the snapshot was taken (discovery
+        # ran after a failed refresh, or an entry was added by hand). The page is
+        # still consistent — only the confirmed entries are rendered and the rest
+        # is a count — so nothing stricter can be demanded of it.
         self.assertEqual(sum(view["all"]["triage"].values()), view["all"]["merged"])
         self.assertEqual(set(view["all"]["triage"]), set(CATEGORIES))
         self.assertIn(f'<strong>{view["all"]["merged"]}</strong>', block)

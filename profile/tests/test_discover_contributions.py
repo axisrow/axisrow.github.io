@@ -147,6 +147,24 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(len(cfg["contributions"]), 2)
         self.assertEqual(cfg["contributions"][-1]["pr_number"], 3905)
 
+    def test_the_validation_gate_does_not_report_proof_rows_without_a_dataset(self) -> None:
+        # The gate has no dataset, so nothing is confirmed there. That is not a
+        # finding, and telling the maintainer to delete valid proof rows would be.
+        cfg = json.loads(self.registry.read_text())
+        cfg["contributions"][0]["featured"] = True
+        self.registry.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n")
+
+        def api_get(path, accept=None, *, timeout=30, tolerate=()):
+            if path.startswith(SEARCH_URL):
+                return _search_payload([_search_item("steipete/CodexBar", 2814), _search_item("Untrivial-ai/agent-orchestrator", 3905)]), 200
+            if path == NEW_PULL_URL:
+                return _pull(), 200
+            raise AssertionError(f"unexpected path {path}")
+
+        stdout, stderr = self._run(api_get)
+        self.assertIn("discovered 1 new merged PR(s)", stdout)
+        self.assertNotIn("featured proof rows", stderr)
+
     def test_candidates_are_swept_among_closed_prs_not_only_index_merged_ones(self) -> None:
         # The search index files some really merged PRs as unmerged; a query
         # filtered on is:merged never returns them (Apibim-com/BeamCraft).

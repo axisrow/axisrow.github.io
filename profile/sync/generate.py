@@ -211,6 +211,9 @@ def contributions_registry(cfg: dict, confirmed: set[tuple[str, int]] | None = N
             raise ValueError(f"registry entry {position}: unknown role")
         if entry.get("merged") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(entry.get("merged_at"))):
             raise ValueError(f"registry entry {position}: missing or malformed merged_at")
+    # The discovery gate calls this with no dataset at all: nothing is confirmed
+    # there, which is not a finding about the registry.
+    with_dataset = confirmed is not None or cfg.get("pr_stats") is not None
     if confirmed is None:
         confirmed = confirmed_entries(cfg.get("pr_stats"))
 
@@ -220,7 +223,7 @@ def contributions_registry(cfg: dict, confirmed: set[tuple[str, int]] | None = N
     registered = [entry for entry in contributions if entry.get("merged")]
     merged = [entry for entry in registered if is_confirmed(entry)]
     hidden_featured = sum(1 for entry in registered if entry.get("featured") and not is_confirmed(entry))
-    if hidden_featured:
+    if hidden_featured and with_dataset:
         # A proof row is hand-maintained markup outside the generated block.
         print(f"  WARNING: {hidden_featured} featured proof rows point at entries GitHub does not"
               " confirm in a public repository; remove them by hand", file=sys.stderr)

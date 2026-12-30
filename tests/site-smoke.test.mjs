@@ -462,8 +462,12 @@ test('the proof rows are labelled as a sample and backed by a full registry', as
   // count on the page, never a name, a number, a link or a title.
   const hidden = registered.filter(c => !confirmed.has(c.repo + '#' + c.pr_number));
   const hiddenVar = /data-i18n="pr\.unverified" data-i18n-vars='\{"n":"(\d+)"\}'/.exec(registry);
-  assert.ok(hiddenVar, 'the page must say how many registered pull requests are not listed');
-  assert.equal(Number(hiddenVar[1]), hidden.length);
+  if (hidden.length) {
+    assert.ok(hiddenVar, 'the page must say how many registered pull requests are not listed');
+    assert.equal(Number(hiddenVar[1]), hidden.length);
+  } else {
+    assert.equal(hiddenVar, null, 'no note is rendered when every registered entry is confirmed');
+  }
   const shownRepos = new Set(entries.map(c => c.repo));
   const shownTitles = entries.map(c => c.title);
   for (const c of hidden) {

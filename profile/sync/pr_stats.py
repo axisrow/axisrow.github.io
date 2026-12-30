@@ -426,7 +426,9 @@ def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False)
             raise RuntimeError("a portfolio card is owned by another account")
         names = [node["name"] for node in _walk(LABELS_QUERY, {"owner": owner, "name": name}, ("repository", "labels"))]
         repos[slug] = repo["nameWithOwner"]
-        repo_labels[repo["nameWithOwner"]] = {n for n in names if LABEL_TYPES.get(norm_label(n))}
+        typed = {n for n in names if LABEL_TYPES.get(norm_label(n))}
+        repo_labels[slug] = typed  # upstream rows carry the registry slug …
+        repo_labels[repo["nameWithOwner"]] = typed  # … and own rows the canonical name
         return True
 
     for slug in own:
@@ -459,14 +461,14 @@ def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False)
                 continue
             if not fact["merged"]:
                 raise RuntimeError("a registry entry is not reported as merged by GitHub in a public repository")
-            add("upstream", repos[slug], fact)
+            add("upstream", slug, fact)  # the registry slug, not the current name: see scope below
         for fact in found.values():  # by the handle, closed, never merged
             if fact["merged"]:
                 # Merged after the last registry sweep. The registry is the source for
                 # upstream merges, so this PR waits for discover_contributions.py.
                 print(f"  WARNING: {repos[slug]}#{fact['number']}: merged, not in the registry yet", file=sys.stderr)
                 continue
-            add("upstream", repos[slug], fact)
+            add("upstream", slug, fact)
 
     merged_upstream = sum(row["scope"] == "upstream" and row["merged"] for row in rows)
     if merged_upstream + not_counted != len(registry):
@@ -475,8 +477,11 @@ def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False)
         print(f"  WARNING: {not_counted} registered upstream PRs are not confirmed in a public repository; left out",
               file=sys.stderr)
 
+    # Upstream rows and scope use the registry's own slug, never GitHub's current
+    # name: a renamed or transferred repository resolves under the new name, and
+    # the contribution list matches its entries by the slug written in the registry.
     scope = {"own": [repos[slug] for slug in own],
-             "upstream": sorted(repos[slug] for slug in upstream if slug in repos)}
+             "upstream": sorted(slug for slug in upstream if slug in repos)}
     _guard_against_shrink(rows, previous, allow_shrink, scope)
     repo_names = sorted({row["repo"] for row in rows} | set(scope["own"]) | set(scope["upstream"]))
     label_names = sorted({name for row in rows for name in row["labels"]})
