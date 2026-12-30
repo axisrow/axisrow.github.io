@@ -110,7 +110,10 @@ def build_history(handle: str, start: date, target_initial_total: int, history: 
         full_name = str(repo["full_name"])
         repo_events = star_dates(full_name, start)
         events.update(repo_events)
-        print(f"  {full_name}: {sum(repo_events.values())} events since {start}", file=sys.stderr)
+        # The publish log is public, and the token's inventory can list repositories
+        # that are not: name one only when GitHub reports it as public.
+        label = full_name if repo.get("private") is False else "a repository that is not public"
+        print(f"  {label}: {sum(repo_events.values())} events since {start}", file=sys.stderr)
 
     today = datetime.now(UTC).date()
     if history:

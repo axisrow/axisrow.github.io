@@ -131,7 +131,7 @@ class CollectTests(unittest.TestCase):
 
     def test_registry_that_github_no_longer_confirms_fails_instead_of_guessing(self):
         fake = FakeGitHub(repos={"axisrow/alpha": ALPHA, "acme/up": UP}, pulls={"acme/up": [node(7, merged=False)]})
-        with self.assertRaisesRegex(RuntimeError, "the registry says merged"):
+        with self.assertRaisesRegex(RuntimeError, "not reported as merged by GitHub"):
             collected(fake, config(contributions=[entry("acme/up", 7)]))
 
     def test_registered_merge_without_public_confirmation_is_left_out_and_counted(self):
@@ -155,7 +155,7 @@ class CollectTests(unittest.TestCase):
         snapshot = collected(fake, config(contributions=[entry("acme/up", 7)]))
         self.assertEqual([slug for slug in fake.asked if slug[1] == "acme/up"], [("repo", "acme/up")])  # metadata only
         self.assertEqual((snapshot["not_counted"], snapshot["repos"]), (1, ["axisrow/alpha"]))  # no name, no row
-        with self.assertRaisesRegex(RuntimeError, "owned by acme"):
+        with self.assertRaisesRegex(RuntimeError, "owned by another account"):
             collected(FakeGitHub(repos={"axisrow/alpha": UP}), config())
 
     def test_repeated_runs_and_a_renamed_repository_count_each_pr_once(self):

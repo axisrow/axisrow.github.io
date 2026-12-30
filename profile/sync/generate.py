@@ -122,7 +122,7 @@ def refresh_snapshot(cfg: dict, handle: str) -> bool:
     try:
         snapshot = public_snapshot(handle, selected)
     except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError) as error:
-        print(f"WARNING: keeping previous public star snapshot ({error})", file=sys.stderr)
+        print(f"WARNING: keeping previous public star snapshot ({github.describe(error)})", file=sys.stderr)
         return False
     cfg["stats"].update(snapshot)
     return True
@@ -143,7 +143,8 @@ def get_contribution_stars(repos: list[str]) -> dict[str, int]:
             stars[repo] = int(data["stargazers_count"])
             print(f"  {repo}: {stars[repo]}★", file=sys.stderr)
         except Exception as e:
-            print(f"  WARNING: {repo}: could not fetch stars ({e})", file=sys.stderr)
+            print(f"  WARNING: could not fetch stars for a contribution repository ({github.describe(e)})",
+                  file=sys.stderr)
     return stars
 
 
@@ -199,15 +200,17 @@ def contributions_registry(cfg: dict, confirmed: set[tuple[str, int]] | None = N
     """
     contributions = cfg["contributions"]
     seen: set[tuple[str, int]] = set()
-    for entry in contributions:
+    for position, entry in enumerate(contributions):
         key = (str(entry["repo"]), int(entry["pr_number"]))
+        # An invalid registry is rejected, but never by naming the entry: it
+        # may be one GitHub does not confirm in a public repository.
         if key in seen:
-            raise ValueError(f"duplicate contribution key: {key[0]}#{key[1]}")
+            raise ValueError(f"duplicate contribution key: registry entry {position}")
         seen.add(key)
         if entry.get("merged") and entry.get("role") not in ("author", "coauthor"):
-            raise ValueError(f"{key[0]}#{key[1]}: unknown role {entry.get('role')!r}")
+            raise ValueError(f"registry entry {position}: unknown role")
         if entry.get("merged") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(entry.get("merged_at"))):
-            raise ValueError(f"{key[0]}#{key[1]}: missing or malformed merged_at {entry.get('merged_at')!r}")
+            raise ValueError(f"registry entry {position}: missing or malformed merged_at")
     if confirmed is None:
         confirmed = confirmed_entries(cfg.get("pr_stats"))
 
@@ -258,17 +261,25 @@ def load_pr_stats() -> dict | None:
     try:
         return pr_stats.summarize(json.loads(path.read_text()))
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
-        print(f"WARNING: PR dataset unreadable ({error}): the counter shows unknown", file=sys.stderr)
+        print(f"WARNING: PR dataset unreadable ({github.describe(error)}): the counter shows unknown", file=sys.stderr)
         return None
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    try:
+        return _main(argv)
+    except Exception as error:  # the publish log is public: no traceback, no identifier
+        print(f"ERROR: profile sync failed ({github.describe(error)})", file=sys.stderr)
+        return 1
+
+
+def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--update-snapshot", action="store_true", help="Save current public counts for offline builds")
     mode.add_argument("--offline", action="store_true", help="Use the last successful sync without contacting GitHub")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     profile = ROOT.parent / "projects.json"
     cfg = json.loads(profile.read_text())
     handle = os.environ.get("HANDLE") or str(cfg["handle"])

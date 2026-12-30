@@ -315,9 +315,13 @@ def summarize(snapshot: dict) -> dict:
 
 
 def _fact(node: dict) -> dict:
-    """The public fields the dataset keeps for one closed PR."""
+    """The public fields the dataset keeps for one closed PR.
+
+    Error messages carry no repository and no node content: a node can be
+    refused before anything is known about where it comes from.
+    """
     if not isinstance(node, dict) or type(node.get("databaseId")) is not int:
-        raise RuntimeError(f"malformed pull request node: {str(node)[:120]}")
+        raise RuntimeError("malformed pull request node")
     merged_at = node.get("mergedAt")
     if (node.get("state") == "MERGED") != (merged_at is not None):
         raise RuntimeError(f"PR {node.get('number')}: state and mergedAt disagree")
@@ -364,7 +368,7 @@ def _walk(query: str, variables: dict, path: tuple[str, ...]) -> list[dict]:
             break
         after = data["pageInfo"]["endCursor"]
     if len(nodes) < total:
-        raise RuntimeError(f"{variables}: read {len(nodes)} of {total} nodes")
+        raise RuntimeError(f"read {len(nodes)} of {total} nodes in one connection")
     return nodes
 
 
@@ -386,7 +390,9 @@ def _guard_against_shrink(rows: list[dict], previous: dict | None, allow_shrink:
     after = Counter(row["repo"] for row in rows)
     for repo, count in before.items():
         if repo in scope["own"] + scope["upstream"] and after[repo] < count - SHRINK_TOLERANCE:
-            raise RuntimeError(f"{repo}: {after[repo]} closed PRs, previously {count} (use --allow-shrink if real)")
+            # No name: a repository can stop being public between two runs.
+            raise RuntimeError(f"a scoped repository lists {after[repo]} closed PRs, previously {count}"
+                               " (use --allow-shrink if real)")
 
 
 def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False) -> dict:
@@ -414,10 +420,10 @@ def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False)
             repo = None
         if not repo or repo["isPrivate"] is not False:
             if required:
-                raise RuntimeError(f"{slug}: not a public repository")
+                raise RuntimeError("a portfolio card is not a public repository")
             return False  # an unconfirmed upstream repository: counted later, never named
         if required and str(repo["owner"]["login"]).casefold() != handle.casefold():
-            raise RuntimeError(f"{slug}: owned by {repo['owner']['login']}, not by {handle}")
+            raise RuntimeError("a portfolio card is owned by another account")
         names = [node["name"] for node in _walk(LABELS_QUERY, {"owner": owner, "name": name}, ("repository", "labels"))]
         repos[slug] = repo["nameWithOwner"]
         repo_labels[repo["nameWithOwner"]] = {n for n in names if LABEL_TYPES.get(norm_label(n))}
@@ -452,7 +458,7 @@ def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False)
                 not_counted += 1
                 continue
             if not fact["merged"]:
-                raise RuntimeError(f"{slug}#{fact['number']}: the registry says merged, GitHub does not")
+                raise RuntimeError("a registry entry is not reported as merged by GitHub in a public repository")
             add("upstream", repos[slug], fact)
         for fact in found.values():  # by the handle, closed, never merged
             if fact["merged"]:
@@ -517,7 +523,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         snapshot = collect(config, previous, args.allow_shrink)
     except Exception as error:  # noqa: BLE001 - the whole point is the boundary
-        print(f"  WARNING: PR dataset not updated ({error}): keeping the committed snapshot", file=sys.stderr)
+        print(f"  WARNING: PR dataset not updated ({github.describe(error)}): keeping the committed snapshot",
+              file=sys.stderr)
         return 0
     args.out.write_text(render_json(snapshot))
     merged = sum(row[5] == "m" for row in snapshot["pulls"])
@@ -526,4 +533,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        status = main()
+    except Exception as error:  # the log is public: no traceback, no identifier
+        sys.exit(f"ERROR: PR dataset refresh failed ({github.describe(error)})")
+    raise SystemExit(status)

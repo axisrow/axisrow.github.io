@@ -7,6 +7,8 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import runpy
+import shutil
 import sys
 import unittest
 import urllib.error
@@ -18,7 +20,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from profile.sync import discover_contributions, pr_stats  # noqa: E402
+from profile.sync import build_pages, discover_contributions, generate, github, pr_stats  # noqa: E402
 from profile.sync.apply_site_fragments import apply_site_fragments  # noqa: E402
 from profile.sync.generate import contributions_registry, make_env  # noqa: E402
 
@@ -215,6 +217,228 @@ class DiscoverySentinelTests(unittest.TestCase):
         for phrase in ("not in a public repository, skipped", "cannot be read", "no title",
                        "could not confirm merge", "repo renamed"):  # every skip path was exercised
             self.assertIn(phrase, log)
+
+
+def http_error(status: int) -> urllib.error.HTTPError:
+    """An HTTP error whose URL and message both carry the sentinel."""
+    return urllib.error.HTTPError(f"https://api.github.com/repos/{PRIVATE_REPO}/pulls/{PRIVATE_NUMBER}",
+                                  status, PRIVATE_TITLE, None, None)
+
+
+class FailurePathSentinelTests(unittest.TestCase):
+    """Failure paths. An exception may carry any identifier in its own message —
+    GitHub's error text does — but nothing that reaches stderr may."""
+
+    def test_describe_names_the_type_and_never_the_message(self) -> None:
+        self.assertEqual(github.describe(http_error(403)), "HTTPError 403")
+        self.assertEqual(github.describe(RuntimeError(PRIVATE_REPO)), "RuntimeError")
+        self.assertEqual(github.describe(KeyError(PRIVATE_NUMBER)), "KeyError")
+
+    def test_collector_logs_no_identifier_on_failure(self) -> None:
+        not_found = RuntimeError(f"GraphQL request failed: [{{'type': 'NOT_FOUND',"
+                                 f" 'message': \"Could not resolve to a Repository with the name '{PRIVATE_REPO}'.\"}}]")
+        cases = [  # own cards, registry entries, what GitHub answers, what the log may name
+            (["not-public"], [], mock.Mock(side_effect=not_found), "RuntimeError"),
+            ([], [entry(PUBLIC_REPO, 1)], mock.Mock(side_effect=http_error(503)), "HTTPError 503"),
+            ([], [entry(PUBLIC_REPO, 1)], mock.Mock(side_effect=KeyError(PRIVATE_REPO)), "KeyError"),
+        ]
+        for cards, contributions, api, named in cases:
+            with self.subTest(named=named), TemporaryDirectory() as tmp:
+                err = io.StringIO()
+                target = Path(tmp) / "pr-stats.json"
+                target.write_text("committed")
+                (Path(tmp) / "projects.json").write_text(json.dumps(
+                    {"handle": SENTINEL, "projects": {"Tools": cards}, "contributions": contributions}))
+                with mock.patch.object(pr_stats, "ROOT", Path(tmp)), \
+                        mock.patch.object(pr_stats.github, "graphql", api), contextlib.redirect_stderr(err):
+                    self.assertEqual(pr_stats.main(["--out", str(target)]), 0)
+                self.assertEqual(target.read_text(), "committed")  # stale, still the last verified data
+                assert_no_needle(self, err.getvalue(), "collector stderr")
+                self.assertIn(f"PR dataset not updated ({named})", err.getvalue())
+
+    def test_collector_refusals_do_not_name_what_they_refuse(self) -> None:
+        def answering(repo: dict | None, pulls: tuple[dict, ...] = (), labels_total: int = 0):
+            def graphql(query: str, variables: dict) -> dict:
+                if "isPrivate" in query:
+                    if repo is None:
+                        raise RuntimeError("GraphQL request failed: [{'type': 'FORBIDDEN'}]")
+                    return {"repository": repo}
+                if "pullRequests(" in query:
+                    return {"repository": {"pullRequests": {"totalCount": len(pulls), "pageInfo": PAGE, "nodes": list(pulls)}}}
+                return {"repository": {"labels": {"totalCount": labels_total, "pageInfo": PAGE, "nodes": []}}}
+            return graphql
+
+        node = {"databaseId": 1, "number": 1, "state": "CLOSED", "mergedAt": None, "closedAt": "2026-10-01T10:00:00Z",
+                "author": {"login": SENTINEL}, "labels": {"totalCount": 0, "nodes": []}}
+        private_card = {"isPrivate": True, "nameWithOwner": PRIVATE_REPO, "owner": {"login": SENTINEL}}
+        foreign_card = {"isPrivate": False, "nameWithOwner": PRIVATE_REPO, "owner": {"login": "someone-else"}}
+        def refused(**cfg) -> dict:
+            return {"handle": SENTINEL, "projects": {}, "contributions": [], **cfg}
+
+        cases = [
+            ("not a public repository", refused(projects={"Tools": ["not-public"]}), answering(private_card), None),
+            ("owned by another account", refused(projects={"Tools": ["not-public"]}), answering(foreign_card), None),
+            ("read 0 of 4 nodes", refused(projects={"Tools": ["not-public"]}),
+             answering(private_card | {"isPrivate": False}, labels_total=4), None),
+            ("not reported as merged by GitHub", refused(contributions=[entry(PRIVATE_REPO, 1)]),
+             answering(private_card | {"isPrivate": False}, (node,)), None),
+            ("malformed pull request node", refused(projects={"Tools": ["not-public"]}),
+             answering(private_card | {"isPrivate": False}, ({"number": 1, "title": PRIVATE_TITLE},)), None),
+            ("previously 10", refused(projects={"Tools": ["not-public"]}),
+             answering(private_card | {"isPrivate": False}),
+             {"repos": [PRIVATE_REPO], "pulls": [[0, 0, number, SENTINEL, "2026-10-01T10:00:00Z", "c", []]
+                                                 for number in range(10)]}),
+        ]
+        for phrase, cfg, api, previous in cases:
+            with self.subTest(phrase=phrase), contextlib.redirect_stderr(io.StringIO()):
+                with mock.patch.object(pr_stats.github, "graphql", api), self.assertRaises(RuntimeError) as raised:
+                    pr_stats.collect(cfg, previous)
+            self.assertIn(phrase, str(raised.exception))
+            assert_no_needle(self, str(raised.exception), "collector refusal")
+
+    def test_discovery_logs_no_identifier_on_failure(self) -> None:
+        item = {"repository_url": f"https://api.github.com/repos/{PRIVATE_REPO}", "number": PRIVATE_NUMBER}
+
+        def search_down(path: str, accept=None, *, timeout=30, tolerate=()):
+            raise RuntimeError(f"Expected a search response, got a body mentioning {PRIVATE_TITLE}")
+
+        def candidate_down(path: str, accept=None, *, timeout=30, tolerate=()):
+            if path.startswith("search/issues"):
+                return {"total_count": 1, "items": [item]}, 200
+            raise http_error(403)
+
+        cases = [
+            (mock.Mock(side_effect=search_down), None, "contributions discovery failed (RuntimeError)"),
+            (candidate_down, None, "could not confirm merge for a candidate (HTTPError 403)"),
+            (mock.Mock(), mock.Mock(side_effect=AttributeError(PRIVATE_TITLE)),
+             "contributions discovery failed (AttributeError)"),
+        ]
+        for api_get, broken_discover, expected in cases:
+            with self.subTest(expected=expected), TemporaryDirectory() as tmp:
+                target = Path(tmp) / "projects.json"
+                original = json.dumps({"handle": SENTINEL, "contributions": []})
+                target.write_text(original)
+                out, err = io.StringIO(), io.StringIO()
+                patches = [mock.patch.object(github, "api_get", api_get), contextlib.redirect_stdout(out),
+                           contextlib.redirect_stderr(err)]
+                if broken_discover is not None:
+                    patches.append(mock.patch.object(discover_contributions, "discover", broken_discover))
+                with contextlib.ExitStack() as stack:
+                    for patch in patches:
+                        stack.enter_context(patch)
+                    self.assertEqual(discover_contributions.main(["--registry", str(target)]), 0)
+                self.assertEqual(target.read_text(), original)
+                assert_no_needle(self, err.getvalue(), "discovery stderr")
+                assert_no_needle(self, out.getvalue(), "discovery stdout")
+                self.assertIn(expected, err.getvalue())
+
+    def test_invalid_registry_is_rejected_without_naming_the_entry(self) -> None:
+        duplicated = dict(entry(UNKNOWN_REPO, 7, PRIVATE_TITLE))
+        variants = {
+            "duplicate contribution key": [entry(UNKNOWN_REPO, 7, PRIVATE_TITLE), duplicated],
+            "unknown role": [entry(UNKNOWN_REPO, 7, PRIVATE_TITLE, role="ghost")],
+            "malformed merged_at": [entry(UNKNOWN_REPO, 7, PRIVATE_TITLE, merged_at="yesterday")],
+        }
+        for phrase, contributions in variants.items():
+            with self.subTest(phrase=phrase), self.assertRaises(ValueError) as raised:
+                contributions_registry({"contributions": contributions})
+            self.assertIn(phrase, str(raised.exception))
+            assert_no_needle(self, str(raised.exception), "registry rejection")
+
+    def test_invalid_registry_fails_the_renderer_without_a_traceback(self) -> None:
+        invalid = [entry(UNKNOWN_REPO, 7, PRIVATE_TITLE), dict(entry(UNKNOWN_REPO, 7, PRIVATE_TITLE))]
+        with TemporaryDirectory() as tmp:
+            (Path(tmp) / "projects.json").write_text(json.dumps(
+                {"handle": SENTINEL, "projects": {}, "stats": {}, "contributions": invalid}))
+            err = io.StringIO()
+            with mock.patch.object(generate, "ROOT", Path(tmp) / "sync"), contextlib.redirect_stderr(err):
+                status = generate.main(["--offline", "--out-dir", str(Path(tmp) / "out")])
+            self.assertEqual(status, 1)
+            self.assertIn("profile sync failed (ValueError)", err.getvalue())
+            self.assertNotIn("Traceback", err.getvalue())
+            assert_no_needle(self, err.getvalue(), "renderer stderr")
+
+    def test_discovery_process_rejects_an_invalid_registry_without_a_traceback(self) -> None:
+        pull = {"merged": True, "merged_at": "2026-10-01T10:00:00Z", "title": "public title",
+                "base": {"repo": {"private": False}}}
+        items = [{"repository_url": f"https://api.github.com/repos/{PUBLIC_REPO}", "number": 1}]
+
+        def api_get(path: str, accept=None, *, timeout=30, tolerate=()):
+            return ({"total_count": len(items), "items": items}, 200) if path.startswith("search/issues") else (pull, 200)
+
+        with TemporaryDirectory() as tmp:
+            target = Path(tmp) / "projects.json"
+            original = json.dumps({"handle": SENTINEL, "contributions": [
+                entry(UNKNOWN_REPO, 7, PRIVATE_TITLE), dict(entry(UNKNOWN_REPO, 7, PRIVATE_TITLE))]})
+            target.write_text(original)
+            out, err = io.StringIO(), io.StringIO()
+            script = str(PROJECT_ROOT / "profile" / "sync" / "discover_contributions.py")
+            with mock.patch.object(sys, "argv", ["discover_contributions.py", "--registry", str(target)]), \
+                    mock.patch.object(github, "api_get", api_get), contextlib.redirect_stdout(out), \
+                    contextlib.redirect_stderr(err):
+                with self.assertRaises(SystemExit) as stopped:
+                    runpy.run_path(script, run_name="__main__")
+            self.assertEqual(stopped.exception.code, "ERROR: contributions discovery failed (ValueError)")
+            self.assertEqual(target.read_text(), original)
+            assert_no_needle(self, err.getvalue(), "discovery stderr")
+            assert_no_needle(self, out.getvalue(), "discovery stdout")
+
+
+def artifact_leaks(artifact: Path, needles: list[str]) -> list[str]:
+    """Built artifact files whose text carries one of the needles."""
+    found = []
+    for path in sorted(artifact.rglob("*")):
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_bytes().decode("utf-8")
+        except UnicodeDecodeError:
+            continue  # images, fonts, video
+        if any(needle in text for needle in needles):
+            found.append(path.relative_to(artifact).as_posix())
+    return found
+
+
+class ArtifactBoundaryTests(unittest.TestCase):
+    def test_publish_artifact_excludes_every_unconfirmed_entry(self) -> None:
+        """Build the real Pages artifact and read every text file in it — the
+        generated page and the hand-maintained sources alike (proof rows,
+        dictionaries, static pages): nothing may name an entry the dataset
+        does not confirm, and no profile source file may ship."""
+        cfg = json.loads((PROJECT_ROOT / "profile" / "projects.json").read_text())
+        dataset = json.loads((PROJECT_ROOT / "profile" / "data" / "pr-stats.json").read_text())
+        shown = {(dataset["repos"][row[1]], row[2]) for row in dataset["pulls"] if row[0] == 1 and row[5] == "m"}
+        shown_titles = [e["title"] for e in cfg["contributions"] if (e["repo"], e["pr_number"]) in shown]
+        hidden = [e for e in cfg["contributions"] if e.get("merged") and (e["repo"], e["pr_number"]) not in shown]
+        self.assertGreater(len(hidden), 0)
+        needles = [f'{e["repo"]}/pull/{e["pr_number"]}' for e in hidden]
+        needles += [e["title"] for e in hidden if not any(shown_title.count(e["title"]) for shown_title in shown_titles)]
+        needles += sorted({e["repo"] for e in hidden} - {repo for repo, _ in shown})
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for relative in (*build_pages.PUBLIC_FILES, *build_pages.VENDORED_DEMOSCENE_FILES,
+                             *build_pages.CASE_ASSET_FILES, *build_pages.SKIN_ASSET_FILES):
+                (root / relative).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(PROJECT_ROOT / relative, root / relative)
+            (root / "profile" / "data").mkdir(parents=True)
+            shutil.copyfile(PROJECT_ROOT / "profile" / "data" / "stars-history.json",
+                            root / "profile" / "data" / "stars-history.json")
+            build = root / "build"
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(generate.main(["--offline", "--out-dir", str(build)]), 0)
+            build_pages.build_pages(root, build)
+            artifact = root / ".pages-dist"
+            shipped = {path.relative_to(artifact).as_posix() for path in artifact.rglob("*") if path.is_file()}
+            self.assertEqual(shipped, set(build_pages.ALLOWED_ARTIFACT_FILES))
+            self.assertFalse(any(name.startswith("profile/") or name.endswith("projects.json") for name in shipped))
+            self.assertEqual(artifact_leaks(artifact, needles), [])
+
+            # Positive control: hand-maintained content that names an unconfirmed
+            # entry must not slip past the scanner.
+            page = artifact / "index.html"
+            page.write_text(page.read_text() + f'<a href="https://github.com/{PRIVATE_REPO}/pull/{PRIVATE_NUMBER}">{PRIVATE_TITLE}</a>')
+            self.assertEqual(artifact_leaks(artifact, [PRIVATE_REPO, PRIVATE_TITLE, str(PRIVATE_NUMBER)]), ["index.html"])
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import io
 from collections import Counter
 from copy import deepcopy
 from datetime import UTC, date, datetime
@@ -76,6 +78,19 @@ class StarHistoryTests(unittest.TestCase):
         self.history["entries"].append({"date": "2026-10-23", "gained": 1, "total": 101})
         result = self.build({}, self.history, day=22)
         self.assertEqual(result["entries"], self.history["entries"])
+
+    def test_a_repository_that_is_not_public_is_not_named_in_the_log(self):
+        # The token's inventory can list private repositories; the log is public.
+        repos = [{"full_name": "axisrow/not-public", "private": True},
+                 {"full_name": "axisrow/open", "private": False}]
+        log = io.StringIO()
+        with (mock.patch.object(stars_history, "owned_original_repositories", return_value=repos),
+              mock.patch.object(stars_history, "star_dates", return_value=Counter({})),
+              contextlib.redirect_stderr(log)):
+            stars_history.build_history("axisrow", self.start, 100, self.history)
+        self.assertNotIn("axisrow/not-public", log.getvalue())
+        self.assertIn("a repository that is not public: 0 events", log.getvalue())
+        self.assertIn("axisrow/open: 0 events", log.getvalue())
 
 
 if __name__ == "__main__":

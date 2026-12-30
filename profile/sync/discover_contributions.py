@@ -100,7 +100,7 @@ def merged_pull(repo: str, number: int) -> tuple[str, str] | None:
         return None  # closed without merge: the normal outcome for a candidate
     merged_at = str(payload.get("merged_at", ""))[:10]
     if not MERGED_AT_RE.fullmatch(merged_at):
-        print(f"  WARNING: a candidate PR has a malformed merged_at {merged_at!r}", file=sys.stderr)
+        print("  WARNING: a candidate PR has a malformed merged_at", file=sys.stderr)
         return None
     title = str(payload.get("title", ""))
     if not title:
@@ -129,7 +129,7 @@ def discover(config: dict) -> list[dict]:
         candidates = search_merged_pulls(handle)
     except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, RuntimeError, json.JSONDecodeError) as error:
         print(
-            f"  WARNING: contributions discovery failed ({error}): keeping the committed registry",
+            f"  WARNING: contributions discovery failed ({github.describe(error)}): keeping the committed registry",
             file=sys.stderr,
         )
         return []
@@ -161,7 +161,8 @@ def discover(config: dict) -> list[dict]:
         try:
             confirmed = merged_pull(repo, number)
         except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as error:
-            print(f"  WARNING: could not confirm merge for a candidate ({error}) — skipping", file=sys.stderr)
+            print(f"  WARNING: could not confirm merge for a candidate ({github.describe(error)}) — skipping",
+                  file=sys.stderr)
             continue
         if confirmed is None:
             continue
@@ -193,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
         fresh = discover(config)
     except Exception as error:  # noqa: BLE001 - the whole point is the boundary
         print(
-            f"  WARNING: contributions discovery failed ({error}): keeping the committed registry",
+            f"  WARNING: contributions discovery failed ({github.describe(error)}): keeping the committed registry",
             file=sys.stderr,
         )
         return 0
@@ -213,4 +214,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        status = main()
+    except Exception as error:  # an invalid registry is rejected, but the log is public: no traceback
+        sys.exit(f"ERROR: contributions discovery failed ({github.describe(error)})")
+    raise SystemExit(status)

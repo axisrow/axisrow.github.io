@@ -22,6 +22,17 @@ USER_AGENT = "axisrow-profile-sync"
 DEFAULT_ACCEPT = "application/vnd.github+json"
 
 
+def describe(error: BaseException) -> str:
+    """A log-safe name for an error: its type and, for HTTP, the status code.
+
+    Never the message. GitHub's error text names repositories and pull
+    requests, and so do the sync's own messages for anything it had to refuse;
+    the publish log is public.
+    """
+    code = getattr(error, "code", None)
+    return f"{type(error).__name__} {code}" if type(code) is int else type(error).__name__
+
+
 def _headers(accept: str | None) -> dict[str, str]:
     headers = {"Accept": accept or DEFAULT_ACCEPT, "User-Agent": USER_AGENT}
     if token := os.environ.get("GH_TOKEN"):

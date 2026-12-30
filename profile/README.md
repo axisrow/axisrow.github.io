@@ -96,3 +96,19 @@ triage and the hour histogram. The daily publish runs
   usable label is "undefined", and the reason is kept and shown.
 - On any API failure the committed snapshot stays and the page keeps showing
   it under its own date. A missing or unreadable file renders as unknown.
+- No sync log names what is not confirmed. A failure is reported by exception
+  type and HTTP status only (`github.describe`), an invalid registry is
+  rejected by entry position, and an uncaught error ends the script with one
+  sanitized line instead of a traceback.
+
+### Known blocker: the raw registry is still published
+
+`profile/projects.json` is the registry itself and lives in this public
+repository. It keeps every entry ever registered — including the ones GitHub
+no longer confirms in a public repository — with repository, number and
+title. The sync never renders those and they never reach the Pages artifact,
+but the daily publish commits and pushes `projects.json` to `main` again
+whenever a generated file changes, so each such commit republishes the raw
+registry. Removing or anonymising those entries, and the copies already in
+git history, is an owner decision; until it is taken, a public-only sign-off
+of the repository itself stays blocked.
