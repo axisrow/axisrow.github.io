@@ -323,6 +323,26 @@ class PublicRegistryRefreshTests(unittest.TestCase):
         self.assertFalse(any(unknown.casefold() in str(call).casefold() for call in self.api.call_args_list + self.graphql.call_args_list))
         self.assertNotIn(unknown, self.log.getvalue())
 
+    def test_after_cleanup_unknown_static_repo_with_explicit_port_is_refused(self):
+        self.assertEqual(refresh.main([]), 0)
+        build_pages.build_pages(self.root, self.root / ".build/profile")
+        artifact_index = self.root / ".pages-dist/index.html"
+        prior_artifact = artifact_index.read_bytes()
+        prior_receipt = (self.root / public_links.RECEIPT).read_bytes()
+        clean_index = self.index.read_text()
+        for host in ("github.com:443", "github.com.:443", "www.github.com:443"):
+            with self.subTest(host=host):
+                self.index.write_text(clean_index + f'<a href="https://{host}/fictional-qa-unknown/repo/pull/87654321">link</a>')
+                self.api.reset_mock()
+                self.graphql.reset_mock()
+                self.assertEqual(refresh.main([]), 1)
+                self.assertEqual(refresh.main(["--check"]), 1)
+                with self.assertRaises(ValueError):
+                    build_pages.build_pages(self.root, self.root / ".build/profile")
+                self.assertEqual(artifact_index.read_bytes(), prior_artifact)
+                self.assertEqual((self.root / public_links.RECEIPT).read_bytes(), prior_receipt)
+                self.assertFalse(any("fictional-qa-unknown" in str(c) for c in self.api.call_args_list + self.graphql.call_args_list))
+
     def test_public_repo_unmerged_or_unverified_pr_number_not_a_private_repo(self):
         self.index.write_text(self.index.read_text() + f'<a href="https://github.com/{UP_PUBLIC}/pull/999999">open PR</a>')
         self.assertEqual(refresh.main([]), 0)

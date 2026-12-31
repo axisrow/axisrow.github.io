@@ -21,6 +21,11 @@ class PublicLinksTests(unittest.TestCase):
         '''
         self.assertEqual(public_links.text_links(text), {"publicowner/publicrepo"})
 
+    def test_explicit_ports_and_dns_root_dot(self):
+        for url in ("https://github.com:443/Owner/Repo/pull/42", "https://github.com.:443/owner/repo", "https://api.github.com:443/repos/owner/repo/pulls/42", "https://raw.githubusercontent.com:443/owner/repo/main/README", "https://www.github.com:443/owner/repo"):
+            with self.subTest(url=url):
+                self.assertEqual(public_links.text_links(url), {"owner/repo"})
+
     def test_unknown_static_repo_never_used_as_api_input(self):
         inventory = ({"public": "public"}, {})
         with mock.patch.object(github, "api_get") as api, mock.patch.object(github, "graphql") as gql:

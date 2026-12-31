@@ -21,7 +21,7 @@ _VENDORED_PUBLIC_SOURCES = {"vercel/geist-font": "vercel/geist-font"}
 # Standard literal GitHub web/raw/REST paths; query/fragment values are not
 # API inputs and are not interpreted as repository paths.
 _URL = re.compile(r"(?<![a-z0-9_.-])(?:https?://|//)?"
-                  r"(?P<host>(?:www\.)?github\.com|api\.github\.com|raw\.githubusercontent\.com)/"
+                  r"(?P<host>(?:www\.)?github\.com|api\.github\.com|raw\.githubusercontent\.com)\.?(?::[0-9]+)?/"
                   r"(?P<path>[a-z0-9_.-]+(?:/[a-z0-9_.-]+)*)")
 # GitHub product routes, not repository owners. No arbitrary unknown route
 # is exempted. One-segment user/organization links have no repository identity.
