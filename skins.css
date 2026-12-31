@@ -844,6 +844,16 @@ html.skin-changing *::after {
     flex: none;
     overflow: visible;
   }
+  .stars-field .pill-control {
+    min-height: 44px;
+  }
+  .pr-history .pr-history-zoom .pill-control {
+    padding-inline: 0;
+    text-align: center;
+  }
+  .pr-history .stars-scrubber {
+    width: calc(100% - 23px);
+  }
   .stars-chart .stars-line {
     stroke-width: 2.5;
   }
@@ -892,7 +902,7 @@ html.skin-changing *::after {
     border-bottom: 1px solid var(--line);
     gap: 10px;
   }
-  .filter-pill {
+  :is(.filter-pill, .pill-control) {
     min-height: 40px;
     padding: 7px 16px;
     color: var(--ink-soft);
@@ -903,12 +913,12 @@ html.skin-changing *::after {
     border-color: var(--line-strong);
     text-align: left;
   }
-  .filter-pill.is-active {
+  :is(.filter-pill, .pill-control).is-active {
     background: var(--cta);
     color: var(--page);
     border-color: var(--cta);
   }
-  .filter-pill:hover {
+  :is(.filter-pill, .pill-control):hover {
     border-color: var(--accent);
   }
   .project-group {
@@ -1325,11 +1335,11 @@ html.skin-changing *::after {
   &[data-skin="raster"] .project-filter-bar {
     border-color: var(--ink);
   }
-  &[data-skin="raster"] .filter-pill {
+  &[data-skin="raster"] :is(.filter-pill, .pill-control) {
     border-color: var(--ink);
     font-weight: 700;
   }
-  &[data-skin="raster"] .filter-pill.is-active {
+  &[data-skin="raster"] :is(.filter-pill, .pill-control).is-active {
     box-shadow: 3px 3px var(--cold);
   }
   &[data-skin="raster"] .cards {
@@ -1821,7 +1831,7 @@ html.skin-changing *::after {
       gap: 9px;
       padding-bottom: 20px;
     }
-    .filter-pill {
+    :is(.filter-pill, .pill-control) {
       font-size: 13px;
       min-height: 39px;
       padding: 7px 13px;
@@ -2101,7 +2111,7 @@ html.skin-changing *::after {
     .case-links {
       gap: 0;
     }
-    .filter-pill {
+    :is(.filter-pill, .pill-control) {
       font-size: 12px;
       padding-inline: 10px;
     }

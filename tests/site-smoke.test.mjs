@@ -516,18 +516,212 @@ test('the verified PR counter block is one view of the committed dataset', async
   assert.equal(totals.slice(0, 5).reduce((sum, value) => sum + value, 0), merged);
   assert.equal(totals[5], merged);
 
-  // Hour histogram: recomputed here from the merge timestamps, Asia/Shanghai is UTC+8.
+  // The secondary hourly table: recomputed here from the merge timestamps, Asia/Shanghai is UTC+8.
   const hours = new Array(24).fill(0);
-  for (const row of mergedRows) {
-    hours[(Number(row[4].slice(11, 13)) + 8) % 24] += 1;
-  }
-  const bars = [...block.matchAll(/class="pr-chart-col( is-night)?" title="\d\d:00–\d\d:00 · (\d+)"/g)];
-  assert.equal(bars.length, 24);
-  assert.deepEqual(bars.map((match) => Number(match[2])), hours);
-  assert.equal(bars.filter((match) => match[1]).length, 6);  // 00:00–06:00, end exclusive
-  assert.equal(bars.slice(0, 6).reduce((sum, match) => sum + Number(match[2]), 0), hours.slice(0, 6).reduce((a, b) => a + b, 0));
+  for (const row of mergedRows) hours[(Number(row[4].slice(11, 13)) + 8) % 24] += 1;
+  const hourRows = [...block.matchAll(/<th scope="row">(\d\d):00( <small class="pr-night-tag")?[\s\S]*?<td>(\d+)<\/td>/g)];
+  assert.deepEqual(hourRows.map((match) => Number(match[3])), hours);
+  assert.deepEqual(hourRows.filter((match) => match[2]).map((match) => match[1]), ['02', '03', '04', '05', '06', '07']);
+  const night = hours.slice(2, 8).reduce((sum, value) => sum + value, 0);
+  assert.ok(block.includes(`<p class="pr-night"><strong>${night}</strong>`));
+  assert.match(block, /<a href="#pr-history"/);
   assert.match(block, /Asia\/Shanghai \(UTC\+8\)/);
   assert.match(block, /data-i18n="pr\.disclaimer">[^<]*A merge timestamp is not a measure of working hours/);
+});
+
+test('the merged-PR timeline ships every day of the public history from the committed dataset', async () => {
+  const html = await source('index.html');
+  const dataset = JSON.parse(await source('profile/data/pr-stats.json'));
+  const shanghai = (at) => new Date(Date.parse(at) + 8 * 3600000).toISOString();
+  const days = new Map();
+  const seen = new Set();
+  for (const [scope, repo, number, , at, state] of dataset.pulls) {
+    if (state !== 'm' || seen.has(repo + '#' + number)) continue;
+    seen.add(repo + '#' + number);
+    const local = shanghai(at);
+    const day = days.get(local.slice(0, 10)) || [0, 0, 0];
+    const hour = Number(local.slice(11, 13));
+    day[0] += 1;
+    day[1] += hour >= 2 && hour < 8 ? 1 : 0;
+    day[2] += scope;
+    days.set(local.slice(0, 10), day);
+  }
+  const first = [...days.keys()].sort()[0];
+  const last = shanghai(dataset.generated_at).slice(0, 10);
+  const expected = [];
+  for (let ms = Date.parse(first); ms <= Date.parse(last); ms += 86400000) {
+    expected.push(days.get(new Date(ms).toISOString().slice(0, 10)) || [0, 0, 0]);
+  }
+  const series = (name) => new RegExp(`data-${name}="([\\d ]+)"`).exec(html)[1].split(' ').map(Number);
+  assert.equal(/class="pr-history-svg"[^>]*data-first="([^"]+)"/.exec(html)[1], first);
+  assert.deepEqual(series('totals'), expected.map((day) => day[0]));
+  assert.deepEqual(series('nights'), expected.map((day) => day[1]));
+  assert.deepEqual(series('upstream'), expected.map((day) => day[2]));
+  assert.ok(series('totals').includes(0), 'days without merges stay in the series');
+  // Public numbers only: the panel names no repository.
+  const panel = html.slice(html.indexOf('id="pr-history"'), html.indexOf('<!-- PROFILE:STARS:END -->'));
+  for (const repo of dataset.repos) assert.ok(!panel.includes(repo));
+  assert.match(html, /role="tablist"[\s\S]*?aria-controls="star-history"[\s\S]*?aria-controls="pr-history"/);
+});
+
+// Just enough DOM to run the timeline and its tabs.
+function historySandbox(totals, nights, viewWidth = 300) {
+  const all = [];
+  class El {
+    constructor(tag, attrs = {}) {
+      Object.assign(this, { tag, attrs: { ...attrs }, children: [], handlers: {}, style: {}, dataset: {}, classList: createClassList(), hidden: false, value: '', offset: 0 });
+      all.push(this);
+    }
+    set textContent(value) { this.text = String(value); this.children = []; }
+    get textContent() { return this.text || ''; }
+    get id() { return this.attrs.id; }
+    setAttribute(name, value) { this.attrs[name] = String(value); }
+    getAttribute(name) { return name in this.attrs ? this.attrs[name] : null; }
+    appendChild(el) { this.children.push(el); return el; }
+    insertBefore(el) { this.children.push(el); return el; }
+    addEventListener(type, handler) { (this.handlers[type] ||= []).push(handler); }
+    fire(type, event = {}) { (this.handlers[type] || []).forEach((handler) => handler({ preventDefault() {}, ...event })); }
+    focus() { sandbox.document.activeElement = this; }
+    setPointerCapture() {}
+    scrollIntoView() {}
+    getBoundingClientRect() { return { left: 0, top: 0, width: viewWidth }; }
+    get clientWidth() { return panel.hidden ? 0 : viewWidth; }
+    get scrollLeft() { return this.offset; }
+    set scrollLeft(value) {
+      this.offset = Math.max(0, Math.min(parseFloat(svg.style.width) - viewWidth, value));
+      this.fire('scroll');
+    }
+    querySelector(selector) { return parts[selector] || null; }
+    querySelectorAll(selector) { return selector === '[data-range]' ? ranges : selector === '[role="tab"]' ? tabs : []; }
+  }
+  const parts = {};
+  const panel = new El('div', { id: 'pr-history' });
+  const starsPanel = new El('div', { id: 'star-history' });
+  const svg = parts['.pr-history-svg'] = new El('svg', {
+    'data-first': '2025-12-20', 'data-totals': totals.join(' '), 'data-nights': nights.join(' '), 'data-upstream': totals.map(() => 0).join(' ')
+  });
+  for (const selector of ['.pr-history-plot', '.pr-history-scroll', '.pr-history-layers', '.stars-crosshair', '.stars-tooltip', '.stars-scrubber',
+    '.pr-window-status', '.pr-history-controls', '.pr-window', '.stars-tooltip-value', '.stars-tooltip-date', '.pr-history-detail',
+    '[data-zoom="in"]', '[data-zoom="out"]', ...['period', 'merged', 'day', 'night', 'average', 'change'].map((n) => `[data-window="${n}"]`)]) {
+    parts[selector] = new El(selector);
+  }
+  const ranges = ['30', '90', '365', 'all'].map((range) => Object.assign(new El('button'), { dataset: { range } }));
+  const tabs = ['star-history', 'pr-history'].map((id) => new El('button', { id: 'tab-' + id, 'aria-controls': id }));
+  const tablist = new El('div');
+  tablist.hidden = true;
+  const copies = { 'star-history': new El('div'), 'pr-history': new El('div') };
+  const link = Object.assign(new El('a'), { hash: '#pr-history' });
+  const sandbox = {
+    AbortController, URL, Demoscene: {}, setTimeout: (fn, ms) => setTimeout(fn, ms).unref(), clearTimeout,
+    IntersectionObserver: class { observe() {} unobserve() {} },
+    ResizeObserver: class { observe() {} },
+    console: { warn() {}, error() {} },
+    fetch: async () => ({ ok: false }),
+    location: { href: 'http://localhost/', protocol: 'http:', hash: '' },
+    localStorage: { getItem() { return null; }, setItem() {} },
+    matchMedia() { return { matches: false, addEventListener() {} }; },
+    requestAnimationFrame(callback) { callback(0); return 1; },
+    addEventListener() {}, removeEventListener() {},
+    document: {
+      hidden: false, readyState: 'complete', activeElement: null,
+      documentElement: { dataset: { theme: 'dark', lang: 'en' }, classList: createClassList() },
+      body: { appendChild() {}, removeChild() {} }, head: { appendChild() {} },
+      addEventListener() {},
+      createElement() { return {}; },
+      createElementNS: (ns, tag) => new El(tag),
+      getElementById: (id) => ({ 'pr-history': panel, 'star-history': starsPanel })[id] || null,
+      querySelector(selector) {
+        if (selector === 'meta[name="demoscene-base"]') return { getAttribute() { return 'assets/demoscene'; } };
+        if (selector === '.history-tabs') return tablist;
+        const copy = /data-history-copy="([^"]+)"/.exec(selector);
+        return copy ? copies[copy[1]] : null;
+      },
+      querySelectorAll: (selector) => selector === 'a[href="#pr-history"]' ? [link] : []
+    }
+  };
+  sandbox.window = sandbox;
+  return { sandbox, parts, ranges, tabs, tablist, copies, link, panel, starsPanel,
+    shown: () => Object.fromEntries(['period', 'merged', 'day', 'night', 'average', 'change'].map((n) => [n, parts[`[data-window="${n}"]`].textContent])) };
+}
+
+async function runHistory(...args) {
+  const page = historySandbox(...args);
+  vm.createContext(page.sandbox);
+  vm.runInContext(await source('effect-skins.js'), page.sandbox);
+  vm.runInContext(await source('i18n.js'), Object.assign(page.sandbox, { navigator: { languages: ['en'] } }));
+  vm.runInContext(await source('main.js'), page.sandbox, { filename: 'main.js' });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  return page;
+}
+
+test('the merged-PR timeline zooms, pans and recounts the visible period', async () => {
+  // 200 days: one merge a day in the first half, three (one at night) in the second.
+  const totals = Array.from({ length: 200 }, (_, i) => (i < 100 ? 1 : 3));
+  const nights = Array.from({ length: 200 }, (_, i) => (i < 100 ? 0 : 1));
+  const page = await runHistory(totals, nights);
+  const { parts, ranges, shown } = page;
+  const scroller = parts['.pr-history-scroll'];
+  page.link.fire('click');
+
+  assert.deepEqual(shown(), { period: '2026-04-09 – 2026-07-07', merged: '270', day: '180 · 67%', night: '90 · 33%', average: '3.0', change: '+145%' });
+  assert.equal(parts['.pr-history-controls'].hidden, false);
+  assert.equal(ranges[1].getAttribute('aria-pressed'), 'true');
+
+  ranges[0].fire('click'); // 30 days, still at the newest end
+  assert.equal(shown().period, '2026-06-08 – 2026-07-07');
+  assert.equal(parts['.pr-history-svg'].style.width, '2000px'); // 10px a day: the strip scrolls
+  scroller.scrollLeft = 0;
+  assert.deepEqual(shown(), { period: '2025-12-20 – 2026-01-18', merged: '30', day: '30 · 100%', night: '0 · 0%', average: '1.0', change: '—' });
+
+  scroller.fire('pointerdown', { pointerType: 'mouse', button: 0, clientX: 250, pointerId: 1 });
+  scroller.fire('pointermove', { clientX: 150 }); // dragged 100px = 10 days
+  scroller.fire('pointerup');
+  assert.equal(shown().period, '2025-12-30 – 2026-01-28');
+
+  parts['[data-zoom="out"]'].fire('click');
+  assert.equal(shown().average, '1.0');
+  assert.equal(parts['.pr-history-svg'].style.width, `${Math.round(300 / 45 * 200)}px`);
+  ranges[3].fire('click');
+  assert.equal(shown().merged, '400');
+  assert.equal(parts['[data-zoom="out"]'].disabled, true);
+  assert.equal(scroller.scrollLeft, 0);
+
+  // The slider reaches any day and says what it holds.
+  ranges[0].fire('click');
+  const scrubber = parts['.stars-scrubber'];
+  scrubber.value = '199';
+  scrubber.fire('input');
+  assert.equal(scrubber.getAttribute('aria-valuetext'), '2026-07-07: 3 merged PRs, 1 at night, 0 upstream');
+  assert.equal(shown().period, '2026-06-08 – 2026-07-07');
+
+  // Closing the tab drops the browser's scroll offset; the shown period stays.
+  page.tabs[0].fire('click');
+  scroller.offset = 0;
+  scroller.fire('scroll');
+  assert.equal(shown().period, '2026-06-08 – 2026-07-07');
+});
+
+test('the history tabs follow the tab pattern and open from a link', async () => {
+  const { tablist, tabs, panel, starsPanel, copies, link, sandbox } = await runHistory([1, 0, 2, 0, 0, 1, 0, 3], [0, 0, 1, 0, 0, 0, 0, 0]);
+  const open = () => [starsPanel.hidden, panel.hidden, copies['star-history'].hidden, copies['pr-history'].hidden];
+  assert.equal(tablist.hidden, false);
+  assert.deepEqual(open(), [false, true, false, true]);
+  tabs[0].fire('keydown', { key: 'ArrowRight' });
+  assert.deepEqual(open(), [true, false, true, false]);
+  assert.equal(sandbox.document.activeElement, tabs[1]);
+  assert.deepEqual(tabs.map((tab) => [tab.getAttribute('aria-selected'), tab.tabIndex]), [['false', -1], ['true', 0]]);
+  tabs[1].fire('keydown', { key: 'Home' });
+  assert.deepEqual(open(), [false, true, false, true]);
+  link.fire('click');
+  assert.deepEqual(open(), [true, false, true, false]);
+  assert.equal(panel.getAttribute('role'), 'tabpanel');
+  assert.equal(panel.getAttribute('aria-labelledby'), tabs[1].id);
+});
+
+test('the timeline is not clamped by the reduced-motion transition', async () => {
+  // `* { transition-duration: 0.01ms }` would animate the strip's width, so the
+  // scroll offset set right after a zoom would be cut to the old width.
+  assert.match(await source('styles.css'), /\.is-interactive \.pr-history-svg\s*\{[^}]*transition-property:\s*none/);
 });
 
 test('the PR counter block ships English defaults that mirror the en dictionary', async () => {

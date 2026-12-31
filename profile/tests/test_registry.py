@@ -301,8 +301,12 @@ class ContributionsRegistryTests(unittest.TestCase):
         for category in CATEGORIES:  # one header cell per category in the triage table
             self.assertEqual(block.count(f'data-i18n="pr.cat.{category}"'), 1, category)
         self.assertEqual(block.count("<li>"), 0)  # the list-size checks above count <li> across this block
-        self.assertEqual(block.count('class="pr-chart-col"') + block.count('class="pr-chart-col is-night"'), 24)
-        self.assertEqual(block.count(" is-night"), 6)  # 00:00–06:00, end exclusive
+        self.assertEqual(len(re.findall(r'<th scope="row">\d\d:00', block)), 24)
+        self.assertEqual(block.count('class="pr-night-tag"'), 6)  # 02:00–08:00, end exclusive
+        history = view["history"]
+        self.assertEqual((sum(history["totals"]), history["day"] + history["night"], sum(history["upstream"])),
+                         (view["all"]["merged"], view["all"]["merged"], view["upstream"]["merged"]))
+        self.assertEqual(history["night"], view["hours"]["night"])
         badges = re.findall(r'data-i18n="pr\.cat\.([a-z]+)"', html)
         self.assertEqual(len(badges), len(CATEGORIES) + view["upstream"]["merged"])
 

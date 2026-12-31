@@ -1435,7 +1435,7 @@ body:has(#diagram-viewer[open]) { overflow: hidden; }
 }
 
 /* Verified PR counter, generated from profile/data/pr-stats.json into the
-   PROFILE:CONTRIBUTIONS block: merged/closed table, label triage, hour histogram. */
+   PROFILE:CONTRIBUTIONS block: merged/closed table, label triage, day/night split. */
 .pr-meter {
   display: grid;
   gap: var(--row-space);
@@ -1606,107 +1606,6 @@ body:has(#diagram-viewer[open]) { overflow: hidden; }
   color: var(--ink-soft);
   font-size: var(--type-body-small);
   line-height: 1.5;
-}
-
-/* Hour histogram: plain columns in a fixed-height plot, so the axis text keeps
-   its size on a phone. Night hours carry the accent, the rest stay quiet. */
-.pr-chart {
-  --pr-tick-width: 3em;
-  margin: 0 0 var(--row-space);
-}
-
-.pr-chart-range {
-  margin: 0 0 4px var(--pr-tick-width);
-  color: var(--ink-soft);
-  font: 700 12px/1.35 "IBM Plex Mono", monospace;
-}
-
-.pr-chart-plot {
-  position: relative;
-  height: 168px;
-  margin-left: var(--pr-tick-width);
-}
-
-.pr-chart-band {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
-
-.pr-chart-grid {
-  position: absolute;
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: var(--line);
-}
-
-.pr-chart-tick {
-  position: absolute;
-  left: calc(-1 * var(--pr-tick-width));
-  width: calc(var(--pr-tick-width) - 8px);
-  color: var(--ink-faint);
-  font: 12px/1 "IBM Plex Mono", monospace;
-  text-align: right;
-  transform: translateY(-50%);
-}
-
-.pr-chart-cols {
-  position: absolute;
-  inset: 0;
-  display: flex;
-}
-
-.pr-chart-col {
-  position: relative;
-  display: flex;
-  flex: 1 1 0;
-  min-width: 0;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: 0 1.5px;
-}
-
-.pr-chart-bar {
-  border-radius: 4px 4px 0 0;
-  background: var(--ink-faint);
-  opacity: 0.4;
-  transition: opacity 150ms ease;
-}
-
-.pr-chart-col.is-night .pr-chart-bar {
-  background: var(--accent);
-  opacity: 1;
-}
-
-.pr-chart-col:hover .pr-chart-bar {
-  opacity: 1;
-}
-
-.pr-chart-value {
-  position: absolute;
-  left: 50%;
-  color: var(--ink-soft);
-  font: 700 12px/1 "IBM Plex Mono", monospace;
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
-
-.pr-chart-x {
-  display: flex;
-  margin: 6px 0 0 var(--pr-tick-width);
-  color: var(--ink-faint);
-  font: 12px/1 "IBM Plex Mono", monospace;
-}
-
-.pr-chart-x span {
-  flex: 1 1 0;
-  min-width: 0;
-  text-align: center;
-  white-space: nowrap;
 }
 
 .pr-night {
@@ -3075,7 +2974,8 @@ body:has(#diagram-viewer[open]) { overflow: hidden; }
   gap: 8px;
 }
 
-.filter-pill {
+.filter-pill,
+.pill-control {
   padding: 6px 14px;
   border: 1px solid var(--line);
   border-radius: 20px;
@@ -3088,12 +2988,14 @@ body:has(#diagram-viewer[open]) { overflow: hidden; }
   transition: all 180ms ease;
 }
 
-.filter-pill:hover {
+.filter-pill:hover,
+.pill-control:hover {
   border-color: var(--line-strong);
   color: var(--ink);
 }
 
-.filter-pill.is-active {
+.filter-pill.is-active,
+.pill-control.is-active {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--accent);
@@ -3633,6 +3535,235 @@ html:not(.js) :is(.menu-toggle, .theme-select-label, .fx-toggle, .project-filter
   .contact-actions a.button[target]::after { content: attr(href); font-size: 10pt; }
 }
 
+/* History tabs: the star chart and the daily merged-PR timeline share one field,
+   one panel style and one set of chart classes. */
+.stars-field [hidden] {
+  display: none !important;
+}
+
+.history-tabs,
+.pr-history-ranges,
+.pr-history-zoom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.history-tabs {
+  margin-top: 20px;
+}
+
+.history-copy {
+  margin-top: 20px;
+}
+
+.pill-control {
+  min-height: 44px;
+}
+
+.pill-control:focus-visible,
+.pr-history-scroll:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+.pill-control:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.history-panels {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+  gap: var(--card-gap);
+}
+
+.pr-daynight {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.pr-daynight div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pr-daynight dt {
+  color: var(--ink-soft);
+}
+
+.pr-daynight dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stars-chart.pr-history {
+  align-items: stretch;
+  gap: 12px;
+}
+
+.pr-history-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pr-history-zoom .pill-control {
+  min-width: 44px;
+  font-size: 18px;
+  line-height: 1;
+  text-align: center;
+}
+
+.pr-history-plot {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.is-interactive .pr-history-plot {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.pr-history-scroll {
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.is-interactive .pr-history-scroll {
+  cursor: grab;
+}
+
+.pr-history-scroll.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* The reduced-motion rule gives every element a 0.01ms transition: without this
+   the width would still be the old one when main.js sets the scroll offset. */
+.is-interactive .pr-history-svg {
+  max-width: none;
+  transition-property: none;
+}
+
+.pr-bar-day,
+.pr-bar-night {
+  fill: none;
+}
+
+.pr-bar-day {
+  stroke: color-mix(in srgb, var(--ink) 50%, transparent);
+}
+
+.pr-bar-night {
+  stroke: var(--accent);
+}
+
+.pr-average {
+  fill: none;
+  stroke: var(--ink);
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.pr-month-line {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.pr-year-label {
+  font-weight: 700;
+}
+
+.pr-history .stars-tooltip {
+  right: 8px;
+  flex-wrap: wrap;
+  max-width: calc(100% - 48px);
+}
+
+.pr-history .stars-tooltip.is-left {
+  right: auto;
+  left: 40px;
+}
+
+.pr-history-detail {
+  color: var(--ink-soft);
+}
+
+.pr-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  list-style: none;
+}
+
+.pr-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pr-legend li::before {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 50%, transparent);
+  content: "";
+}
+
+.pr-legend .is-night::before {
+  background: var(--accent);
+}
+
+.pr-legend .is-average::before {
+  width: 18px;
+  height: 2px;
+  background: var(--ink);
+}
+
+.pr-window {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px 18px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.pr-window dt {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.pr-window dd {
+  margin: 2px 0 0;
+  font-size: 16px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.pr-note a[href="#pr-history"] {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pr-history .pr-hours-data {
+  margin-top: 0;
+}
+
 /* Kept after the panel overrides above: the smoke tests read the mobile section
    from the first `@media (max-width: 800px)` block. */
 @media (max-width: 800px) {
@@ -3653,5 +3784,13 @@ html:not(.js) :is(.menu-toggle, .theme-select-label, .fx-toggle, .project-filter
 
   .pr-table thead th {
     white-space: normal;
+  }
+
+  .pr-window {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pr-window-period {
+    grid-column: 1 / -1;
   }
 }

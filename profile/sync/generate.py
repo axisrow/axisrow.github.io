@@ -21,7 +21,7 @@ import json
 import os
 import re
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
@@ -44,24 +44,46 @@ TEMPLATES = ROOT / "templates"
 DEFAULT_OUT = Path(".build/profile")
 
 
+def chart_frame(maximum: int) -> dict:
+    """Geometry shared by both history charts, so they read as one design: the
+    same plot box, a y axis rounded up to the next ten and three ticks."""
+    width, height = 960, 340
+    left, right, top, bottom = 54, 24, 22, 42
+    plot_height = height - top - bottom
+    ceiling = max(10, ((maximum + 9) // 10) * 10)
+    return {
+        "ceiling": ceiling,
+        "ticks": [{"value": tick, "y": f"{top + plot_height * (1 - tick / ceiling):.1f}"}
+                  for tick in (0, ceiling // 2, ceiling)],
+        # Geometry — single source of truth shared with stars.html.j2 so the
+        # grid/labels stay aligned when width/height/margins change.
+        "width": width,
+        "height": height,
+        "left": left,
+        "right": right,
+        "top": top,
+        "bottom": bottom,
+        "plot_top_y": f"{top:.1f}",
+        "plot_bottom_y": f"{top + plot_height:.1f}",
+    }
+
+
+def chart_y(frame: dict, value: float) -> float:
+    plot_height = frame["height"] - frame["top"] - frame["bottom"]
+    return frame["top"] + plot_height * (1 - value / frame["ceiling"])
+
+
 def chart_data(history: dict) -> dict:
     """Plot recorded non-fork star gains without adding today's fork count."""
     entries = history["entries"]
-    width, height = 960, 340
-    left, right, top, bottom = 54, 24, 22, 42
-    plot_width, plot_height = width - left - right, height - top - bottom
     totals = [entry["total"] for entry in entries]
-    maximum = max(totals)
-    ceiling = max(10, ((maximum + 9) // 10) * 10)
+    frame = chart_frame(max(totals))
+    left, plot_width = frame["left"], frame["width"] - frame["left"] - frame["right"]
 
     def x(index: int) -> float:
         return left + plot_width * index / max(1, len(entries) - 1)
 
-    def y(value: int) -> float:
-        return top + plot_height * (1 - value / ceiling)
-
-    points = " ".join(f"{x(i):.1f},{y(total):.1f}" for i, total in enumerate(totals))
-    ticks = [0, ceiling // 2, ceiling]
+    points = " ".join(f"{x(i):.1f},{chart_y(frame, total):.1f}" for i, total in enumerate(totals))
     # Raw totals, shared with main.js's adaptive re-layout (ResizeObserver):
     # the static polyline below is drawn in the 960x340 viewBox and would
     # shrink to ~4px text on phones, so the client rebuilds the geometry in
@@ -73,24 +95,48 @@ def chart_data(history: dict) -> dict:
         if current.day == 1 or index == 0:
             month_labels.append({"x": f"{x(index):.1f}", "label": current.strftime("%b")})
     return {
+        **frame,
         "points": points,
         "series": series,
         "end_x": f"{x(len(entries) - 1):.1f}",
-        "end_y": f"{y(totals[-1]):.1f}",
+        "end_y": f"{chart_y(frame, totals[-1]):.1f}",
         "latest_total": totals[-1],
         "latest_date": entries[-1]["date"],
-        "ticks": [{"value": tick, "y": f"{y(tick):.1f}"} for tick in ticks],
         "months": month_labels,
-        # Geometry — single source of truth shared with stars.html.j2 so the
-        # grid/labels stay aligned when width/height/margins change.
-        "width": width,
-        "height": height,
-        "left": left,
-        "right": right,
-        "top": top,
-        "bottom": bottom,
-        "plot_top_y": f"{top:.1f}",
-        "plot_bottom_y": f"{top + plot_height:.1f}",
+    }
+
+
+def pr_history_chart(history: dict) -> dict:
+    """Static drawing of the daily merged-PR series, in the stars chart's frame.
+
+    One slot per calendar day: the night merges stand on the baseline, the rest
+    of the day is stacked on top, and a line follows the trailing 7-day average
+    (drawn from the seventh day on, when a full window exists). main.js redraws
+    the same numbers in CSS pixels with zoom and horizontal scrolling.
+    """
+    totals, nights = history["totals"], history["nights"]
+    first = date.fromisoformat(history["first"])
+    days = [first + timedelta(days=offset) for offset in range(len(totals))]
+    frame = chart_frame(max(totals))
+    slot = (frame["width"] - frame["left"] - frame["right"]) / len(totals)
+
+    def x(index: int) -> str:
+        return f"{frame['left'] + slot * (index + 0.5):.1f}"
+
+    def bar(index: int, low: int, high: int) -> str:
+        return f"M{x(index)} {chart_y(frame, low):.1f}V{chart_y(frame, high):.1f}"
+
+    return {
+        **frame,
+        "bar_width": f"{slot * 0.8:.2f}",
+        "day_path": "".join(bar(i, nights[i], total) for i, total in enumerate(totals) if total > nights[i]),
+        "night_path": "".join(bar(i, 0, night) for i, night in enumerate(nights) if night),
+        "average": " ".join(f"{x(i)},{chart_y(frame, sum(totals[i - 6:i + 1]) / 7):.1f}" for i in range(6, len(totals))),
+        "months": [{"x": f"{frame['left'] + slot * i:.1f}", "label": day.strftime("%b")}
+                   for i, day in enumerate(days) if day.day == 1],
+        "series": " ".join(map(str, totals)),
+        "night_series": " ".join(map(str, nights)),
+        "upstream_series": " ".join(map(str, history["upstream"])),
     }
 
 
@@ -270,7 +316,10 @@ def load_pr_stats(profile_dir: Path | None = None) -> dict | None:
     if not path.exists():
         return None
     try:
-        return pr_stats.summarize(json.loads(path.read_text()))
+        view = pr_stats.summarize(json.loads(path.read_text()))
+        if view["history"]:
+            view["history"]["chart"] = pr_history_chart(view["history"])
+        return view
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
         print(f"WARNING: PR dataset unreadable ({github.describe(error)}): the counter shows unknown", file=sys.stderr)
         return None
@@ -306,7 +355,7 @@ def _main(argv: list[str] | None = None) -> int:
 
     cfg["cases_by_project"] = {c["project"]: c for c in cfg.get("cases", [])}
 
-    # Counter, period table, label triage and hour histogram: one view of the
+    # Counter, period table, label triage and daily timeline: one view of the
     # same committed dataset, so none of them can disagree with another. It
     # also says which registry entries GitHub confirms in a public repository.
     cfg["pr_stats"] = load_pr_stats(args.profile_dir)
