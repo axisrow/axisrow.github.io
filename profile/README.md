@@ -74,7 +74,7 @@ without changing tracked files.
 
 `data/pr-stats.json` is the public dataset behind the counter block in the
 Open Source section: merged and closed-without-merge PRs by period, the label
-triage and the hour histogram. The daily publish runs
+triage and the daily timeline. The daily publish runs
 `python3 profile/sync/refresh_public_registry.py`, using the existing discovery and collector.
 
 - The scope is fixed in code and public only: the portfolio cards (`projects`,

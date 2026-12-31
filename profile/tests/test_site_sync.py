@@ -159,6 +159,26 @@ class SiteSyncTests(unittest.TestCase):
         self.assertEqual(committed_count, rendered_count)
         self.assertEqual(committed_date, rendered_date)
 
+    def test_committed_stars_block_is_the_generator_output(self) -> None:
+        """Both tabs, byte for byte: markup added only to index.html would be
+        lost at the next sync. Without a PR dataset the star chart stands alone."""
+        import sys
+
+        project_root = Path(__file__).resolve().parents[2]
+        if str(project_root) not in sys.path:
+            sys.path.insert(0, str(project_root))
+        from profile.sync.generate import load_history, load_pr_stats, make_env
+
+        template = make_env(project_root / "profile" / "sync" / "templates", autoescape=True).get_template("stars.html.j2")
+        index = (project_root / "index.html").read_text()
+        start = index.index("<!-- PROFILE:STARS:START -->") + len("<!-- PROFILE:STARS:START -->\n")
+        block = index[start:index.index("    <!-- PROFILE:STARS:END -->")]
+        self.assertEqual(block, template.render(star_history=load_history(), pr_stats=load_pr_stats()).rstrip() + "\n")
+        alone = template.render(star_history=load_history(), pr_stats=None)
+        self.assertIn('class="stars-line"', alone)
+        self.assertNotIn("history-tab", alone)
+        self.assertNotIn("pr-history", alone)
+
     def test_chart_data_plot_y_bounds_match_top_bottom_margins(self) -> None:
         import sys
 

@@ -2,7 +2,7 @@
 """Refresh the public pull-request dataset behind the portfolio PR counter.
 
 One collector, one dataset (``profile/data/pr-stats.json``): generate.py derives
-the counter, the period table, the label triage and the hour histogram from that
+the counter, the period table, the label triage and the daily timeline from that
 file, so the numbers shown on the page cannot disagree with each other.
 
 The scope is fixed before the first request and covers public repositories only:
@@ -34,12 +34,11 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import re
 import sys
 import urllib.parse
 from collections import Counter
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -57,7 +56,7 @@ DEFAULT_OUT = ROOT / "data" / "pr-stats.json"
 
 SCOPES = ("own", "upstream")
 TIMEZONE = "Asia/Shanghai"
-NIGHT_START, NIGHT_STOP = 0, 6  # fixed reporting interval 00:00–06:00 local, end exclusive
+NIGHT_START, NIGHT_STOP = 2, 8  # fixed reporting interval 02:00–08:00 local, end exclusive
 WINDOWS = (("day", 1), ("week", 7), ("month", 30))  # rolling, counted back from generated_at
 CATEGORIES = ("feature", "bugfix", "regression", "other", "undefined")
 REASONS = ("conflict", "insufficient_evidence", "no_matching_label", "label_not_applied")
@@ -198,41 +197,59 @@ def _view(rows: list[dict], now: datetime) -> dict:
 
 
 def hour_histogram(merged: list[dict], zone: timezone | ZoneInfo) -> dict:
-    """Merged PRs by local hour of the merge timestamp."""
+    """Merged PRs by local hour of the merge timestamp (the secondary, hourly table)."""
     counts = [0] * 24
     for row in merged:
         counts[row["when"].astimezone(zone).hour] += 1
-    days = sorted(row["when"].astimezone(zone).date().isoformat() for row in merged)
     return {
-        "counts": counts,
         "rows": [{"hour": f"{hour:02d}", "count": count, "night": is_night(hour)} for hour, count in enumerate(counts)],
         "night": sum(counts[NIGHT_START:NIGHT_STOP]),
-        "first": days[0] if days else None,
-        "last": days[-1] if days else None,
-        "peak": max(range(24), key=counts.__getitem__) if any(counts) else None,
     }
 
 
-def hour_chart(hours: dict) -> dict:
-    """Columns for the 24-hour histogram, as percentages of a fixed-height plot.
+def daily_history(merged: list[dict], zone: timezone | ZoneInfo, until: datetime) -> dict | None:
+    """Merged PRs per local calendar day, from the first merge to the snapshot day.
 
-    Plain HTML rather than a scaled SVG: the axis text keeps its CSS size on a
-    phone. The night interval is the first six columns, and the y axis stops
-    at a clean step above the tallest hour.
+    Every day in between is present, days without a merge as zero. The result
+    holds dates and numbers only, never a repository, a title or an author.
+    ``None`` when nothing was merged: there is no first day to start from.
     """
-    counts = hours["counts"]
-    share = {"night_share": (NIGHT_STOP - NIGHT_START) / 24}  # the band behind the night columns
-    if not max(counts):
-        return dict(share, bars=[], ticks=[])
-    raw = max(counts) / 3
-    unit = 10 ** math.floor(math.log10(raw))
-    step = max(1, next(multiple * unit for multiple in (1, 2, 5, 10) if raw <= multiple * unit))
-    ceiling = math.ceil(max(counts) / step) * step
+    if not merged:
+        return None
+    totals: Counter[date] = Counter()
+    nights: Counter[date] = Counter()
+    upstream: Counter[date] = Counter()
+    for row in merged:
+        local = row["when"].astimezone(zone)
+        totals[local.date()] += 1
+        nights[local.date()] += is_night(local.hour)
+        upstream[local.date()] += row["scope"] == "upstream"
+    first, last = min(totals), max(max(totals), until.astimezone(zone).date())
+    days = [first + timedelta(days=offset) for offset in range((last - first).days + 1)]
+    months: dict[str, dict] = {}
+    for day in days:
+        month = months.setdefault(f"{day:%Y-%m}", {"month": f"{day:%Y-%m}", "merged": 0, "day": 0, "night": 0, "upstream": 0})
+        month["merged"] += totals[day]
+        month["day"] += totals[day] - nights[day]
+        month["night"] += nights[day]
+        month["upstream"] += upstream[day]
+    count, night = sum(totals.values()), sum(nights.values())
+    peak = max(days, key=totals.__getitem__)
+    night_share = round(100 * night / count)
     return {
-        **share,
-        "ticks": [{"value": value, "top": round(100 - 100 * value / ceiling, 2)} for value in range(0, ceiling + 1, step)],
-        "bars": [{"hour": hour, "count": count, "night": is_night(hour), "height": round(100 * count / ceiling, 2),
-                  "tip": f"{hour:02d}:00–{(hour + 1) % 24:02d}:00 · {count}"} for hour, count in enumerate(counts)],
+        "first": first.isoformat(),
+        "last": last.isoformat(),
+        "totals": [totals[day] for day in days],
+        "nights": [nights[day] for day in days],
+        "upstream": [upstream[day] for day in days],
+        "merged": count,
+        "day": count - night,
+        "night": night,
+        "day_share": 100 - night_share,
+        "night_share": night_share,
+        "active_days": len(totals),
+        "peak": {"date": peak.isoformat(), "count": totals[peak]},
+        "months": list(months.values()),
     }
 
 
@@ -247,7 +264,14 @@ def summarize(snapshot: dict) -> dict:
     handle = str(snapshot["handle"]).casefold()
     names, repos = snapshot["labels"], snapshot["repos"]
     rows = []
+    seen: set[tuple[str, int]] = set()
     for scope, repo, number, author, at, state, tags in snapshot["pulls"]:
+        # collect() already keys rows by PR id; a dataset that still lists a
+        # PR twice must not count it twice on the page either.
+        key = (repos[repo].casefold(), number)
+        if key in seen:
+            continue
+        seen.add(key)
         labels = [names[index] for index in tags]
         merged = state == "m"
         rows.append({
@@ -261,7 +285,7 @@ def summarize(snapshot: dict) -> dict:
         })
     own = [row for row in rows if row["scope"] == "own"]
     upstream = [row for row in rows if row["scope"] == "upstream"]
-    hours = hour_histogram([row for row in rows if row["merged"]], zone)
+    merged_rows = [row for row in rows if row["merged"]]
 
     def by_handle(subset: list[dict]) -> int:
         return sum(bool(row["author"]) and row["author"].casefold() == handle
@@ -299,8 +323,8 @@ def summarize(snapshot: dict) -> dict:
         "triage_rows": [{"key": cat, "text": TEXT["cat." + cat], "labels": all_view["labels"].get(cat, []),
                          "own": own_view["triage"][cat], "upstream": upstream_view["triage"][cat], "all": all_view["triage"][cat]}
                         for cat in CATEGORIES],
-        "hours": hours,
-        "hours_chart": hour_chart(hours),
+        "hours": hour_histogram(merged_rows, zone),
+        "history": daily_history(merged_rows, zone, now),
         "triage": {f"{row['repo']}#{row['number']}": row["triage"] for row in rows if row["merged"]},
         # Registry keys (repo#number) GitHub confirmed as merged in a public
         # repository: a row exists only for an entry that passed that check.

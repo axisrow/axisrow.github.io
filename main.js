@@ -864,6 +864,332 @@
     }
   });
   window.addEventListener("beforeunload", destroyEffects);
+  // ==== History charts (Stars, Merged PRs) ==== //
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var FONT_PX = 12;
+  var MIN_MONTH_GAP = 40; // ~3-char 12px mono label + breathing room
+  function monthLabel(key, fallback) {
+    return window.PortfolioI18n ? window.PortfolioI18n.translate(root.dataset.lang, key) : fallback;
+  }
+  function make(tag, attrs) {
+    var el = document.createElementNS(SVG_NS, tag);
+    for (var name in attrs) el.setAttribute(name, attrs[name]);
+    return el;
+  }
+
+  // Merged PRs per calendar day. The generator ships the whole public history
+  // as daily numbers plus a static drawing; this redraws it in CSS pixels in a
+  // sideways-scrolling strip. The y scale is the same for every zoom level, so
+  // bars stay comparable while panning.
+  function initPrHistory() {
+    var panel = document.getElementById('pr-history');
+    var svg = panel && panel.querySelector('.pr-history-svg');
+    if (!svg || typeof ResizeObserver === 'undefined') return;
+    function numbers(name) {
+      return (svg.getAttribute(name) || '').trim().split(/\s+/).map(Number);
+    }
+    var totals = numbers('data-totals');
+    var nights = numbers('data-nights');
+    var upstream = numbers('data-upstream');
+    var count = totals.length;
+    var firstMs = Date.parse(svg.getAttribute('data-first') + 'T00:00:00Z');
+    if (isNaN(firstMs) || totals.some(isNaN) || nights.length !== count || upstream.length !== count) return;
+
+    var DAY_MS = 86400000;
+    var MIN_RANGE = Math.min(7, count);
+    var plot = panel.querySelector('.pr-history-plot');
+    var scroller = panel.querySelector('.pr-history-scroll');
+    var layers = panel.querySelector('.pr-history-layers');
+    var crosshair = panel.querySelector('.stars-crosshair');
+    var tooltip = panel.querySelector('.stars-tooltip');
+    var scrubber = panel.querySelector('.stars-scrubber');
+    var status = panel.querySelector('.pr-window-status');
+    var presets = Array.from(panel.querySelectorAll('[data-range]'));
+    var zoomIn = panel.querySelector('[data-zoom="in"]');
+    var zoomOut = panel.querySelector('[data-zoom="out"]');
+    var axis = make('svg', { class: 'pr-history-axis', 'aria-hidden': 'true' });
+    var range = Math.min(90, count); // days that fit the visible width
+    var firstDay = count - range;    // leftmost visible day; the newest days show first
+    var viewW = 0, height = 0, slot = 0, statusTimer = null;
+
+    function dayAt(index) { return new Date(firstMs + index * DAY_MS); }
+    function iso(index) { return dayAt(index).toISOString().slice(0, 10); }
+    function phrase(key, vars) {
+      var text = monthLabel(key, '');
+      return text.replace(/\{(\w+)\}/g, function (token, name) { return name in vars ? vars[name] : token; });
+    }
+    function sum(list, from, to) {
+      var result = 0;
+      for (var i = from; i < to; i++) result += list[i];
+      return result;
+    }
+
+    function drawAxis(yAt, ceiling, ticks) {
+      var axisW = Math.ceil(String(ceiling).length * FONT_PX * 0.62) + 10;
+      axis.textContent = '';
+      axis.setAttribute('viewBox', '0 0 ' + axisW + ' ' + height);
+      axis.style.width = axisW + 'px';
+      axis.style.height = height + 'px';
+      ticks.forEach(function (value) {
+        var label = make('text', { class: 'stars-y-label', x: axisW - 6, y: yAt(value).toFixed(1), 'text-anchor': 'end' });
+        label.textContent = value;
+        axis.appendChild(label);
+      });
+    }
+
+    // A label for day 1 of each month (thinned when the days get narrow), the
+    // year under the first label of every year, and dates between the months
+    // once there is room for them.
+    function drawDates(width, bottomY) {
+      var lastX = -Infinity, lastYear = null;
+      for (var i = 0; i < count; i++) {
+        var date = dayAt(i), day = date.getUTCDate(), x = i * slot;
+        if (day === 1 || i === 0) {
+          if (x - lastX < MIN_MONTH_GAP || width - x < 24) continue;
+          var name = MONTHS[date.getUTCMonth()], year = date.getUTCFullYear();
+          if (i) layers.appendChild(make('line', { class: 'pr-month-line', x1: x, x2: x, y1: 0, y2: bottomY }));
+          var month = make('text', { class: 'stars-x-label', x: x + 4, y: bottomY + FONT_PX + 6, 'text-anchor': 'start', 'data-i18n': 'month.' + name });
+          month.textContent = monthLabel('month.' + name, name);
+          layers.appendChild(month);
+          if (year !== lastYear) {
+            var yearLabel = make('text', { class: 'stars-x-label pr-year-label', x: x + 4, y: bottomY + 2 * FONT_PX + 10, 'text-anchor': 'start' });
+            yearLabel.textContent = year;
+            layers.appendChild(yearLabel);
+            lastYear = year;
+          }
+          lastX = x;
+        } else if (slot >= 6 && (day === 8 || day === 15 || day === 22) && x - lastX >= MIN_MONTH_GAP) {
+          var label = make('text', { class: 'stars-x-label', x: x + slot / 2, y: bottomY + FONT_PX + 6, 'text-anchor': 'middle' });
+          label.textContent = day;
+          layers.appendChild(label);
+        }
+      }
+    }
+
+    function render() {
+      var panelW = plot.getBoundingClientRect().width;
+      if (panelW < 60) return; // the tab is closed: the observer calls again once it opens
+      height = Math.round(Math.max(210, Math.min(340, panelW * 340 / 960)));
+      var top = 10, bottom = 2 * FONT_PX + 18, base = height - bottom;
+      var ceiling = Math.max(10, Math.ceil(Math.max.apply(null, totals) / 10) * 10);
+      var ticks = [0, ceiling / 2, ceiling];
+      function yAt(value) { return top + (base - top) * (1 - value / ceiling); }
+      drawAxis(yAt, ceiling, ticks);
+      viewW = scroller.clientWidth;
+      slot = viewW / range;
+      var width = Math.max(viewW, Math.round(slot * count));
+
+      layers.textContent = '';
+      ticks.forEach(function (value) {
+        var y = yAt(value).toFixed(1);
+        layers.appendChild(make('line', { class: 'stars-grid', x1: 0, x2: width, y1: y, y2: y }));
+      });
+      drawDates(width, base);
+      var dayPath = '', nightPath = '', average = [];
+      for (var i = 0; i < count; i++) {
+        var x = (slot * (i + 0.5)).toFixed(1);
+        var split = yAt(nights[i]).toFixed(1);
+        if (nights[i]) nightPath += 'M' + x + ' ' + base + 'V' + split;
+        if (totals[i] > nights[i]) dayPath += 'M' + x + ' ' + split + 'V' + yAt(totals[i]).toFixed(1);
+        if (i >= 6) average.push(x + ',' + yAt(sum(totals, i - 6, i + 1) / 7).toFixed(1));
+      }
+      var barW = Math.min(24, slot > 5 ? slot - 2 : slot * 0.8).toFixed(2);
+      layers.appendChild(make('path', { class: 'pr-bar-day', 'stroke-width': barW, d: dayPath }));
+      layers.appendChild(make('path', { class: 'pr-bar-night', 'stroke-width': barW, d: nightPath }));
+      layers.appendChild(make('polyline', { class: 'pr-average', points: average.join(' ') }));
+      crosshair.setAttribute('y1', top);
+      crosshair.setAttribute('y2', base);
+      svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+      svg.style.width = width + 'px';
+      svg.style.height = height + 'px';
+      scroller.scrollLeft = firstDay * slot;
+      hideDay();
+      updateWindow();
+    }
+
+    function setText(name, value) {
+      panel.querySelector('[data-window="' + name + '"]').textContent = value;
+    }
+    function share(part, whole) {
+      return part + ' · ' + (whole ? Math.round(100 * part / whole) : 0) + '%';
+    }
+    function updateWindow() {
+      var from = Math.min(firstDay, count - range), to = from + range;
+      var merged = sum(totals, from, to), night = sum(nights, from, to);
+      // Compared only with a full window of the same length inside the history.
+      var before = from >= range ? sum(totals, from - range, from) : 0;
+      var change = before ? Math.round(100 * (merged - before) / before) : null;
+      setText('period', iso(from) + ' – ' + iso(to - 1));
+      setText('merged', merged);
+      setText('day', share(merged - night, merged));
+      setText('night', share(night, merged));
+      setText('average', (merged / range).toFixed(1));
+      setText('change', change === null ? '—' : (change > 0 ? '+' : change < 0 ? '−' : '') + Math.abs(change) + '%');
+      presets.forEach(function (button) {
+        var days = button.dataset.range === 'all' ? count : Number(button.dataset.range);
+        button.classList.toggle('is-active', days === range);
+        button.setAttribute('aria-pressed', String(days === range));
+      });
+      zoomIn.disabled = range <= MIN_RANGE;
+      zoomOut.disabled = range >= count;
+      clearTimeout(statusTimer);
+      statusTimer = setTimeout(function () {
+        status.textContent = phrase('pr.history.status', { from: iso(from), to: iso(to - 1), merged: merged, day: merged - night, night: night });
+      }, 500);
+    }
+
+    function setRange(days) {
+      var atEnd = firstDay + range >= count;
+      var center = firstDay + range / 2;
+      range = Math.max(MIN_RANGE, Math.min(count, Math.round(days)));
+      firstDay = atEnd ? count - range : Math.round(center - range / 2);
+      firstDay = Math.max(0, Math.min(count - range, firstDay));
+      render();
+    }
+
+    function showDay(index) {
+      var x = slot * (index + 0.5);
+      crosshair.setAttribute('x1', x);
+      crosshair.setAttribute('x2', x);
+      crosshair.setAttribute('opacity', '1');
+      var vars = { date: iso(index), count: totals[index], night: nights[index], up: upstream[index] };
+      tooltip.querySelector('.stars-tooltip-value').textContent = totals[index];
+      tooltip.querySelector('.stars-tooltip-date').textContent = vars.date;
+      tooltip.querySelector('.pr-history-detail').textContent = phrase('pr.history.detail', vars);
+      tooltip.classList.toggle('is-left', x - scroller.scrollLeft > viewW / 2);
+      tooltip.classList.add('is-active');
+      scrubber.value = String(index);
+      scrubber.setAttribute('aria-valuetext', phrase('pr.history.value', vars));
+    }
+    function hideDay() {
+      crosshair.setAttribute('opacity', '0');
+      tooltip.classList.remove('is-active');
+    }
+    function showScrubbed() {
+      var index = Number(scrubber.value);
+      if (index < firstDay || index >= firstDay + range) {
+        firstDay = Math.max(0, Math.min(count - range, Math.round(index - range / 2)));
+        scroller.scrollLeft = firstDay * slot;
+        updateWindow();
+      }
+      showDay(index);
+    }
+
+    scroller.addEventListener('scroll', function () {
+      // Closing the tab resets the offset to 0; that is not a pan.
+      if (!slot || !scroller.clientWidth) return;
+      var next = Math.max(0, Math.min(count - range, Math.round(scroller.scrollLeft / slot)));
+      if (next === firstDay) return;
+      firstDay = next;
+      updateWindow();
+    }, { passive: true });
+
+    // Touch and trackpads pan natively; a mouse drags the strip.
+    var drag = null;
+    scroller.addEventListener('pointerdown', function (event) {
+      if (event.pointerType !== 'mouse' || event.button !== 0) return;
+      drag = { x: event.clientX, left: scroller.scrollLeft };
+      scroller.setPointerCapture(event.pointerId);
+      scroller.classList.add('is-dragging');
+    });
+    scroller.addEventListener('pointermove', function (event) {
+      if (drag) {
+        scroller.scrollLeft = drag.left - (event.clientX - drag.x);
+        hideDay();
+        return;
+      }
+      var x = event.clientX - scroller.getBoundingClientRect().left + scroller.scrollLeft;
+      if (slot) showDay(Math.max(0, Math.min(count - 1, Math.floor(x / slot))));
+    });
+    function endDrag() {
+      drag = null;
+      scroller.classList.remove('is-dragging');
+    }
+    scroller.addEventListener('pointerup', endDrag);
+    scroller.addEventListener('pointercancel', endDrag);
+    scroller.addEventListener('pointerleave', function () {
+      if (document.activeElement !== scrubber) hideDay();
+    });
+
+    scrubber.addEventListener('focus', showScrubbed);
+    scrubber.addEventListener('input', showScrubbed);
+    scrubber.addEventListener('blur', hideDay);
+    scrubber.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') hideDay();
+    });
+    presets.forEach(function (button) {
+      button.addEventListener('click', function () {
+        setRange(button.dataset.range === 'all' ? count : Number(button.dataset.range));
+      });
+    });
+    zoomIn.addEventListener('click', function () { setRange(range / 1.5); });
+    zoomOut.addEventListener('click', function () { setRange(range * 1.5); });
+
+    // Markup is translated by i18n.js; the composed status line is ours.
+    var langSelect = document.getElementById('lang-select');
+    if (langSelect) langSelect.addEventListener('change', updateWindow);
+
+    plot.insertBefore(axis, scroller);
+    panel.classList.add('is-interactive');
+    panel.querySelector('.pr-history-controls').hidden = false;
+    panel.querySelector('.pr-window').hidden = false;
+    scrubber.hidden = false;
+    scrubber.setAttribute('aria-valuetext', iso(count - 1));
+    render();
+    var renderedW = plot.getBoundingClientRect().width;
+    new ResizeObserver(function (entries) {
+      var width = entries[entries.length - 1].contentRect.width;
+      if (Math.round(width) === Math.round(renderedW)) return;
+      renderedW = width;
+      window.requestAnimationFrame(render);
+    }).observe(plot);
+  }
+
+  // Without JavaScript both charts are simply shown one after the other.
+  function initHistoryTabs() {
+    var tablist = document.querySelector('.history-tabs');
+    if (!tablist) return;
+    var tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+    function select(tab, focus) {
+      tabs.forEach(function (item) {
+        var selected = item === tab;
+        var id = item.getAttribute('aria-controls');
+        item.setAttribute('aria-selected', String(selected));
+        item.classList.toggle('is-active', selected);
+        item.tabIndex = selected ? 0 : -1;
+        document.getElementById(id).hidden = !selected;
+        document.querySelector('[data-history-copy="' + id + '"]').hidden = !selected;
+      });
+      if (focus) tab.focus();
+    }
+    tabs.forEach(function (tab, index) {
+      var panel = document.getElementById(tab.getAttribute('aria-controls'));
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', tab.id);
+      tab.addEventListener('click', function () { select(tab); });
+      tab.addEventListener('keydown', function (event) {
+        var next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        select(tabs[(next + tabs.length) % tabs.length], true);
+      });
+    });
+    // A link to a chart opens its tab first, so the browser has a visible target.
+    function openFromHash(hash) {
+      var tab = tabs.find(function (item) { return '#' + item.getAttribute('aria-controls') === hash; });
+      if (tab) select(tab);
+      return !!tab;
+    }
+    document.querySelectorAll('a[href="#pr-history"]').forEach(function (link) {
+      link.addEventListener('click', function () { openFromHash(link.hash); });
+    });
+    window.addEventListener('hashchange', function () { openFromHash(window.location.hash); });
+    tablist.hidden = false;
+    select(tabs[0]);
+    if (openFromHash(window.location.hash)) document.getElementById(window.location.hash.slice(1)).scrollIntoView();
+  }
+
   // ==== Interactive UI Features ==== //
   function initInteractiveFeatures() {
     // Scroll progress bar
@@ -1001,19 +1327,7 @@
       // dropped). Any failure here falls back to the static no-JS markup.
       if (adaptive) {
         try {
-          var SVG_NS = 'http://www.w3.org/2000/svg';
-          var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-          var FONT_PX = 12;
-          var MIN_MONTH_GAP = 40; // ~3-char 12px mono label + breathing room
           var renderW = 0;
-          function monthLabel(key, fallback) {
-            return window.PortfolioI18n ? window.PortfolioI18n.translate(root.dataset.lang, key) : fallback;
-          }
-          function make(tag, attrs) {
-            var el = document.createElementNS(SVG_NS, tag);
-            for (var name in attrs) el.setAttribute(name, attrs[name]);
-            return el;
-          }
           // Insert every rebuilt layer before the crosshair so the overlay
           // (crosshair + hover dot) stays on top; title/desc stay first.
           function addLayer(el) {
@@ -1176,6 +1490,9 @@
         return new Date(ms).toISOString().slice(0, 10);
       }
     }
+
+    initPrHistory();
+    initHistoryTabs();
 
     // Copy buttons & toast
     var toast = document.getElementById('copy-toast');

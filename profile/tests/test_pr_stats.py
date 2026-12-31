@@ -262,20 +262,54 @@ class CountingTests(unittest.TestCase):
             self.assertEqual(sum(view[scope]["triage"].values()), view[scope]["merged"])
         self.assertEqual(view["own"]["labels"], {"feature": ["enhancement"], "bugfix": ["bug"], "regression": [], "other": ["docs"]})
 
-    def test_hour_histogram_marks_the_night_interval(self):
+    def test_the_night_interval_is_02_to_08_shanghai_end_exclusive(self):
         zone = pr_stats.clock_zone("Asia/Shanghai")
-        for stamp, hour, night in [("2026-12-30T15:59:59Z", 23, False), ("2026-12-30T16:00:00Z", 0, True),
-                                   ("2026-12-30T21:59:59Z", 5, True), ("2026-12-30T22:00:00Z", 6, False)]:
+        for stamp, hour, night in [("2026-12-29T17:59:59Z", 1, False), ("2026-12-29T18:00:00Z", 2, True),
+                                   ("2026-12-29T23:59:59Z", 7, True), ("2026-12-30T00:00:00Z", 8, False)]:
             self.assertEqual((local_hour(stamp, zone), is_night(local_hour(stamp, zone))), (hour, night), stamp)
-        # UTC evening is the Shanghai night: 00:00, 05:59 and 06:00 local on the same calendar day.
-        stamps = ["2026-12-29T16:00:00Z", "2026-12-30T16:30:00Z", "2026-12-30T21:59:59Z",
-                  "2026-12-30T22:00:00Z", "2026-12-30T01:00:00Z"]  # local hours 0, 0, 5, 6, 9
+        stamps = ["2026-12-29T17:59:59Z", "2026-12-29T18:00:00Z", "2026-12-29T23:59:59Z", "2026-12-30T00:00:00Z"]
         rows = [("own", number + 1, stamp, True, "axisrow", []) for number, stamp in enumerate(stamps)]
-        rows += [("own", 91, stamps[0], False, "axisrow", [])]  # closed without merge: not in the histogram
-        hours = summarize(dataset(rows))["hours"]
-        self.assertEqual((hours["counts"][0], hours["counts"][5], hours["counts"][6], hours["counts"][9]), (2, 1, 1, 1))
-        self.assertEqual((hours["night"], hours["first"], hours["last"], hours["peak"]),
-                         (3, "2026-12-30", "2026-12-31", 0))
+        rows += [("own", 91, stamps[1], False, "axisrow", [])]  # closed without merge: not counted
+        view = summarize(dataset(rows))
+        self.assertEqual({row["hour"]: row["count"] for row in view["hours"]["rows"] if row["count"]},
+                         {"01": 1, "02": 1, "07": 1, "08": 1})
+        self.assertEqual((view["hours"]["night"], view["history"]["night"], view["history"]["day"]), (2, 2, 2))
+
+
+class DailyHistoryTests(unittest.TestCase):
+    def test_days_break_at_shanghai_midnight_and_zero_days_are_kept(self):
+        view = summarize(dataset([
+            ("own", 1, "2026-12-26T15:59:59Z", True, "axisrow", []),       # 23:59:59 on the 26th
+            ("upstream", 2, "2026-12-26T16:00:00Z", True, "axisrow", []),  # 00:00:00 on the 27th
+            ("own", 3, "2026-12-26T19:00:00Z", True, "teammate", []),      # 03:00 on the 27th
+            ("own", 4, "2026-12-20T10:00:00Z", False, "axisrow", []),      # not merged: does not open the series
+        ], generated_at="2026-12-29T16:30:00Z"))["history"]                # the 30th in Shanghai
+        self.assertEqual((view["first"], view["last"]), ("2026-12-26", "2026-12-30"))
+        self.assertEqual((view["totals"], view["nights"], view["upstream"]),
+                         ([1, 2, 0, 0, 0], [0, 1, 0, 0, 0], [0, 1, 0, 0, 0]))
+        self.assertEqual((view["active_days"], view["peak"]), (2, {"date": "2026-12-27", "count": 2}))
+
+    def test_months_cover_the_series_across_a_year_boundary(self):
+        view = summarize(dataset([("own", 1, "2025-11-30T10:00:00Z", True, "axisrow", []),
+                                  ("own", 2, "2026-02-01T20:00:00Z", True, "axisrow", [])],
+                                 generated_at="2026-02-03T00:00:00Z"))["history"]
+        self.assertEqual([(m["month"], m["merged"], m["night"]) for m in view["months"]],
+                         [("2025-11", 1, 0), ("2025-12", 0, 0), ("2026-01", 0, 0), ("2026-02", 1, 1)])
+        self.assertEqual(len(view["totals"]), 66)
+
+    def test_a_pr_listed_twice_counts_once_everywhere(self):
+        row = ("own", 1, "2026-12-29T10:00:00Z", True, "axisrow", [])
+        view = summarize(dataset([row, row, ("upstream", 1, "2026-12-29T10:00:00Z", True, "axisrow", [])]))
+        self.assertEqual((view["all"]["merged"], view["history"]["merged"], sum(view["history"]["totals"])), (2, 2, 2))
+
+    def test_nothing_merged_gives_no_series_instead_of_a_zero_chart(self):
+        self.assertIsNone(summarize(dataset([("own", 1, "2026-12-29T10:00:00Z", False, "axisrow", [])]))["history"])
+
+    def test_the_series_carries_dates_and_numbers_only(self):
+        history = summarize(dataset([("upstream", 7, "2026-12-29T10:00:00Z", True, "somebody", ["bug"])]))["history"]
+        text = json.dumps(history)
+        for name in ("acme", "alpha", "somebody", "bug", "axisrow"):
+            self.assertNotIn(name, text)
 
 
 class CategorizeTests(unittest.TestCase):
