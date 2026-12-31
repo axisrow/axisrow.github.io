@@ -3,7 +3,6 @@
   "repos": [
     "apibim-com/beamcraft",
     "axisrow/agent-orchestrator",
-    "axisrow/axisrow.github.io",
     "axisrow/ccusage-dashboard",
     "axisrow/claude-code-cycle-review-skill",
     "axisrow/claude_code_gmail_plugin",
