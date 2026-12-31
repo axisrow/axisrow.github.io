@@ -3760,6 +3760,11 @@ html:not(.js) :is(.menu-toggle, .theme-select-label, .fx-toggle, .project-filter
   font-weight: 600;
 }
 
+.pr-window-period dd {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .pr-note a[href="#pr-history"] {
   color: var(--accent-strong);
   text-decoration: underline;
