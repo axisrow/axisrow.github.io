@@ -5,7 +5,7 @@
 
   const hosts = {
     hero: ".hero",
-    stars: ".stars-chart",
+    stars: "#stars-view",
     projects: ".projects-field",
     opensource: ".proof-field",
     experience: "#experience .section-heading",

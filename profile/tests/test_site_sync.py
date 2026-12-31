@@ -159,6 +159,18 @@ class SiteSyncTests(unittest.TestCase):
         self.assertEqual(committed_count, rendered_count)
         self.assertEqual(committed_date, rendered_date)
 
+        # Without a PR dataset the card is the star history alone: an unknown
+        # timeline is left out, never drawn as a year of zeros.
+        for absent in ('role="tab"', "chart-tabs", "pr-timeline", "pr-bars"):
+            self.assertNotIn(absent, rendered)
+
+        # With it the whole committed block, daily PR timeline included, is
+        # what the generator renders.
+        from profile.sync.generate import load_pr_stats
+
+        rendered = env.get_template("stars.html.j2").render(**render_cfg, pr_stats=load_pr_stats(project_root / "profile"))
+        self.assertEqual(index[index.index("\n", start) + 1:end].rstrip(), rendered.rstrip())
+
     def test_chart_data_plot_y_bounds_match_top_bottom_margins(self) -> None:
         import sys
 
@@ -178,6 +190,31 @@ class SiteSyncTests(unittest.TestCase):
         # margins used everywhere else, not independently hardcoded.
         self.assertEqual(data["plot_top_y"], f"{data['top']:.1f}")
         self.assertEqual(data["plot_bottom_y"], f"{data['top'] + data['height'] - data['top'] - data['bottom']:.1f}")
+
+    def test_the_static_pr_timeline_stands_in_the_star_chart_frame(self) -> None:
+        import re
+
+        from profile.sync.generate import chart_data, timeline_chart
+
+        chart = timeline_chart({"all": {"start": "2026-01-31"},
+                                "series": {"total": [3, 0, 10], "night": [1, 0, 10], "upstream": [0, 0, 2]}})
+        stars = chart_data({"entries": [{"date": "2026-01-01", "total": 0}, {"date": "2026-01-02", "total": 10}]})
+        for key in ("width", "height", "left", "right", "top", "bottom", "ticks", "plot_top_y", "plot_bottom_y"):
+            self.assertEqual(chart[key], stars[key], key)
+
+        def columns(path: str) -> list[tuple[float, ...]]:
+            return [tuple(map(float, column)) for column in re.findall(r"M([\d.]+) ([\d.]+)V([\d.]+)", path)]
+
+        # Three days of 294 units each. The rest of a day starts where its night
+        # ends, a quiet day has no column, a day of night merges alone has no second part.
+        self.assertEqual(columns(chart["night"]), [(201.0, 298.0, 270.4), (789.0, 298.0, 22.0)])
+        self.assertEqual(columns(chart["day"]), [(201.0, 270.4, 215.2)])
+        self.assertEqual(chart["series"], {"total": "3 0 10", "night": "1 0 10", "upstream": "0 0 2"})
+        self.assertEqual([month["label"] for month in chart["months"]], ["Jan", "Feb"])
+        self.assertEqual([year["label"] for year in chart["years"]], ["2026"])
+        # A cut-off first month gives way when the next label would touch it.
+        longer = timeline_chart({"all": {"start": "2026-01-31"}, "series": {name: [1] * 60 for name in ("total", "night", "upstream")}})
+        self.assertEqual([month["label"] for month in longer["months"]], ["Feb", "Mar"])
 
 
 if __name__ == "__main__":

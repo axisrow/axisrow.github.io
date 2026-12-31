@@ -8,7 +8,7 @@
           <section class="pr-panel" aria-labelledby="pr-counts-title">
             <h3 class="pr-title" id="pr-counts-title" data-i18n="pr.countsTitle">Merged and closed pull requests</h3>
             <p class="pr-total"><strong>{{ pr_stats.all.merged }}</strong><span data-i18n="pr.mergedTotal">merged pull requests, all time</span></p>
-            <p class="pr-split" data-i18n="pr.split" data-i18n-vars='{"own":"{{ pr_stats.own.merged }}","up":"{{ pr_stats.upstream.merged }}"}'>own repositories {{ pr_stats.own.merged }} · upstream {{ pr_stats.upstream.merged }}</p>
+            <p class="pr-split" data-i18n="pr.split" data-i18n-vars='{"own":"{{ pr_stats.own.merged }}","up":"{{ pr_stats.upstream.merged }}"}'>own repositories&nbsp;{{ pr_stats.own.merged }}&nbsp;· upstream&nbsp;{{ pr_stats.upstream.merged }}</p>
             <dl class="pr-authors">
               <div>
                 <dt data-i18n="pr.scope.own">Own repositories</dt>
@@ -43,36 +43,39 @@
             <p class="pr-note" data-i18n="pr.definitions">Merged: GitHub records a merge time. Closed without merge: closed and never merged, not counted as accepted. Open pull requests are not counted. Every window runs back from the snapshot time.</p>
           </section>
           <section class="pr-panel" aria-labelledby="pr-hours-title">
-            <h3 class="pr-title" id="pr-hours-title" data-i18n="pr.hoursTitle">Merged PRs by hour</h3>
+            <h3 class="pr-title" id="pr-hours-title" data-i18n="pr.hoursTitle">Merged PRs, day and night</h3>
             <p class="pr-lead" data-i18n="pr.lead">I do not just talk about agentic development. I work this way myself: agents can keep working on tasks while I sleep.</p>
 {% set chart = pr_stats.hours_chart %}
+{% set night = pr_stats.night %}
 {% if chart.bars %}
-            <div class="pr-chart" aria-hidden="true">
-              <p class="pr-chart-range">00:00–06:00</p>
-              <div class="pr-chart-plot">
-                <span class="pr-chart-band" style="width: {{ chart.night_share * 100 }}%"></span>
-{% for tick in chart.ticks %}
-                <span class="pr-chart-grid" style="top: {{ tick.top }}%"></span>
-                <span class="pr-chart-tick" style="top: {{ tick.top }}%">{{ tick.value }}</span>
-{% endfor %}
-                <div class="pr-chart-cols">
-{% for bar in chart.bars %}
-                  <div class="pr-chart-col{% if bar.night %} is-night{% endif %}" title="{{ bar.tip }}">{% if loop.index0 == pr_stats.hours.peak %}<span class="pr-chart-value" style="bottom: calc({{ bar.height }}% + 4px)">{{ bar.count }}</span>{% endif %}<span class="pr-chart-bar" style="height: {{ bar.height }}%"></span></div>
-{% endfor %}
-                </div>
-              </div>
-              <div class="pr-chart-x">
-{% for hour in range(24) %}<span>{{ "%02d" | format(hour) if hour % 3 == 0 }}</span>{% endfor %}
-              </div>
-            </div>
-            <p class="visually-hidden" data-i18n="pr.hoursDesc" data-i18n-vars='{"merged":"{{ pr_stats.all.merged }}","first":"{{ pr_stats.hours.first }}","last":"{{ pr_stats.hours.last }}","night":"{{ pr_stats.hours.night }}"}'>Histogram of {{ pr_stats.all.merged }} merged pull requests by local hour of the merge timestamp in Asia/Shanghai, {{ pr_stats.hours.first }} to {{ pr_stats.hours.last }}. {{ pr_stats.hours.night }} of them were merged between 00:00 and 06:00.</p>
+            <p class="pr-night"><strong>{{ pr_stats.hours.night }}</strong> <span data-i18n="pr.nightOf" data-i18n-vars='{"merged":"{{ pr_stats.all.merged }}","from":"{{ night.start }}","to":"{{ night.stop }}"}'>of {{ pr_stats.all.merged }} merged PRs fall between {{ night.start }} and {{ night.stop }}</span> · <span data-i18n="pr.nightNote">a fixed reporting interval, not a record of sleep</span></p>
             <p class="pr-note" data-i18n="pr.hoursPeriod" data-i18n-vars='{"first":"{{ pr_stats.hours.first }}","last":"{{ pr_stats.hours.last }}","merged":"{{ pr_stats.all.merged }}"}'>Asia/Shanghai (UTC+8) · {{ pr_stats.hours.first }} – {{ pr_stats.hours.last }} · {{ pr_stats.all.merged }} merged PRs</p>
-            <p class="pr-night"><strong>{{ pr_stats.hours.night }}</strong> <span data-i18n="pr.nightOf" data-i18n-vars='{"merged":"{{ pr_stats.all.merged }}"}'>of {{ pr_stats.all.merged }} merged PRs fall between 00:00 and 06:00</span> · <span data-i18n="pr.nightNote">a fixed reporting interval, not a record of sleep</span></p>
+{% endif %}
+{% if pr_stats.timeline %}
+            <p class="pr-note"><a class="pr-link" href="#pr-timeline" data-i18n="pr.timelineLink">See every day on the timeline</a></p>
 {% endif %}
             <p class="pr-note" data-i18n="pr.disclaimer">The chart shows when GitHub recorded each public merge. A merge timestamp is not a measure of working hours or agent runtime, and not proof of sleep or round-the-clock activity.</p>
 {% if chart.bars %}
             <details class="pr-hours-data">
               <summary data-i18n="pr.hoursTable">Merged PRs hour by hour</summary>
+              <div class="pr-chart" aria-hidden="true">
+                <div class="pr-chart-plot">
+                  <span class="pr-chart-band" style="left: {{ chart.night_left }}%; width: {{ chart.night_share * 100 }}%"><span class="pr-chart-range">{{ night.start }}–{{ night.stop }}</span></span>
+{% for tick in chart.ticks %}
+                  <span class="pr-chart-grid" style="top: {{ tick.top }}%"></span>
+                  <span class="pr-chart-tick" style="top: {{ tick.top }}%">{{ tick.value }}</span>
+{% endfor %}
+                  <div class="pr-chart-cols">
+{% for bar in chart.bars %}
+                    <div class="pr-chart-col{% if bar.night %} is-night{% endif %}" title="{{ bar.tip }}">{% if loop.index0 == pr_stats.hours.peak %}<span class="pr-chart-value" style="bottom: calc({{ bar.height }}% + 4px)">{{ bar.count }}</span>{% endif %}<span class="pr-chart-bar" style="height: {{ bar.height }}%"></span></div>
+{% endfor %}
+                  </div>
+                </div>
+                <div class="pr-chart-x">
+{% for hour in range(24) %}<span>{{ "%02d" | format(hour) if hour % 3 == 0 }}</span>{% endfor %}
+                </div>
+              </div>
+              <p class="visually-hidden" data-i18n="pr.hoursDesc" data-i18n-vars='{"merged":"{{ pr_stats.all.merged }}","first":"{{ pr_stats.hours.first }}","last":"{{ pr_stats.hours.last }}","night":"{{ pr_stats.hours.night }}","from":"{{ night.start }}","to":"{{ night.stop }}"}'>Histogram of {{ pr_stats.all.merged }} merged pull requests by local hour of the merge timestamp in Asia/Shanghai, {{ pr_stats.hours.first }} to {{ pr_stats.hours.last }}. {{ pr_stats.hours.night }} of them were merged between {{ night.start }} and {{ night.stop }}.</p>
               <table class="pr-table">
                 <thead>
                   <tr>

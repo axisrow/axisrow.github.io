@@ -864,6 +864,476 @@
     }
   });
   window.addEventListener("beforeunload", destroyEffects);
+
+  // ==== Charts of the stars card ==== //
+  // The star history and the merged PRs per day share one frame, one axis
+  // style, one overlay and the month names. The generator draws that frame in a
+  // fixed 960x340 viewBox (profile/sync/generate.py, chart_frame); here it is
+  // rebuilt in CSS pixels, so text stays 12px at every width.
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var FONT_PX = 12;
+  var MIN_MONTH_GAP = 40; // ~3-char 12px mono label + breathing room
+
+  function chartFrame(width, maximum, labelRows) {
+    var ceiling = Math.max(10, Math.ceil(maximum / 10) * 10);
+    var height = Math.round(Math.max(180, Math.min(340, width * 340 / 960)));
+    // Left margin sized for the widest y label at FONT_PX (IBM Plex
+    // Mono is ~0.62em per glyph) plus padding; bottom fits the rows of
+    // 12px labels below the axis.
+    var left = Math.ceil(String(ceiling).length * FONT_PX * 0.62) + 10;
+    var right = 10, top = 10, bottom = FONT_PX + 18 + 16 * (labelRows - 1);
+    var plotH = height - top - bottom;
+    return {
+      width: width,
+      height: height,
+      left: left,
+      right: right,
+      top: top,
+      base: top + plotH,
+      plotW: Math.max(10, width - left - right),
+      ceiling: ceiling,
+      y: function (value) { return top + plotH * (1 - value / ceiling); }
+    };
+  }
+
+  // Drop the previous layout (static or rebuilt), then draw the grid and the y
+  // labels. Returns add() for the chart's own layers: each one goes below the
+  // crosshair and the hover dot, while title and desc stay first.
+  function drawFrame(svg, frame) {
+    var crosshair = svg.querySelector('.stars-crosshair');
+    function add(tag, attrs, text) {
+      var el = document.createElementNS(SVG_NS, tag);
+      for (var name in attrs) el.setAttribute(name, attrs[name]);
+      if (text !== undefined) el.textContent = text;
+      svg.insertBefore(el, crosshair && crosshair.parentNode === svg ? crosshair : svg.lastChild);
+    }
+    svg.querySelectorAll('.stars-hit-area, .stars-grid, .stars-y-label, .stars-line, .stars-end, .stars-x-label, .pr-bars').forEach(function (el) {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+    add('rect', { class: 'stars-hit-area', x: frame.left, y: 0, width: frame.plotW, height: frame.height, fill: 'transparent' });
+    [0, Math.ceil(frame.ceiling / 2), frame.ceiling].forEach(function (value) {
+      var y = frame.y(value).toFixed(1);
+      add('line', { class: 'stars-grid', x1: frame.left, x2: frame.left + frame.plotW, y1: y, y2: y });
+      // text-anchor end keeps 3-digit ceilings from spilling a few
+      // px into the plot area (the default 'start' would draw from
+      // x rightwards into the grid).
+      add('text', { class: 'stars-y-label', x: frame.left - 6, y: y, 'text-anchor': 'end' }, value);
+    });
+    if (crosshair) {
+      crosshair.setAttribute('y1', frame.top.toFixed(1));
+      crosshair.setAttribute('y2', frame.base.toFixed(1));
+    }
+    svg.setAttribute('viewBox', '0 0 ' + frame.width + ' ' + frame.height);
+    return add;
+  }
+
+  // Crosshair, hover dot and tooltip of one chart.
+  function chartOverlay(svg, tooltip) {
+    var crosshair = svg.querySelector('.stars-crosshair');
+    var hoverDot = svg.querySelector('.stars-hover-dot');
+    var tooltipValue = tooltip && tooltip.querySelector('.stars-tooltip-value');
+    var tooltipDate = tooltip && tooltip.querySelector('.stars-tooltip-date');
+    return {
+      show: function (x, y, value, date) {
+        if (crosshair) {
+          crosshair.setAttribute('x1', x);
+          crosshair.setAttribute('x2', x);
+          crosshair.setAttribute('opacity', '1');
+        }
+        if (hoverDot) {
+          hoverDot.setAttribute('cx', x);
+          hoverDot.setAttribute('cy', y);
+          hoverDot.setAttribute('opacity', '1');
+        }
+        if (tooltipValue) tooltipValue.textContent = value;
+        if (tooltipDate) tooltipDate.textContent = date;
+        if (tooltip) tooltip.classList.add('is-active');
+      },
+      hide: function () {
+        if (crosshair) crosshair.setAttribute('opacity', '0');
+        if (hoverDot) hoverDot.setAttribute('opacity', '0');
+        if (tooltip) tooltip.classList.remove('is-active');
+      }
+    };
+  }
+
+  // Merged PRs per UTC+8 calendar day. The scroller is a real horizontal scroll
+  // area, so touch, trackpad, scrollbar and arrow keys pan it natively. Its
+  // track is as long as the whole series at the current zoom; the drawing stays
+  // in view and shows the days that scroll position stands for.
+  function initTimeline() {
+    var panel = document.getElementById('pr-timeline');
+    if (!panel || typeof ResizeObserver === 'undefined' || !document.createElementNS) return null;
+    var scroller = panel.querySelector('.pr-scroll');
+    var track = scroller.querySelector('.pr-track');
+    var stage = scroller.querySelector('.pr-stage');
+    var svg = stage.querySelector('svg');
+    var scrubber = panel.querySelector('.pr-scrubber');
+    var tooltip = panel.querySelector('.stars-tooltip');
+    var tooltipSplit = tooltip.querySelector('.pr-tooltip-split');
+    var windowDates = panel.querySelector('.pr-window strong');
+    var windowTotals = panel.querySelector('.pr-window span');
+    var legendDay = panel.querySelector('.pr-legend .pr-tone-day span');
+    var legendNight = panel.querySelector('.pr-legend .pr-tone-night span');
+    var status = panel.querySelector('[role="status"]');
+    var presets = panel.querySelectorAll('[data-days]');
+    var zooms = panel.querySelectorAll('[data-zoom]');
+
+    function read(name) { return scroller.getAttribute('data-' + name).split(' ').map(Number); }
+    var total = read('total'), night = read('night'), upstream = read('upstream');
+    var firstDay = Date.parse(scroller.getAttribute('data-start') + 'T00:00:00Z');
+    var count = total.length;
+    var minDays = Math.min(14, count);
+
+    var overlay = chartOverlay(svg, tooltip);
+    var view = { start: 0, days: count }; // the window, in days; fractions happen while it moves
+    var frame = null;                     // set once the tab is open and has a width
+    var perDay = 0;                       // CSS pixels per day
+    var scrolled = 0;                     // the scroll position the drawing stands for
+    var marked = null;                    // the day under the crosshair
+    var statusTimer = null;
+
+    function iso(day) { return new Date(firstDay + day * 86400000).toISOString().slice(0, 10); }
+    function clamp(value, low, high) { return Math.max(low, Math.min(high, value)); }
+    function xAt(day) { return frame.left + (day - view.start) * perDay; }
+    // Where a pointer is across the plot, 0 to 1.
+    function across(clientX) {
+      return clamp((clientX - stage.getBoundingClientRect().left - frame.left) / frame.plotW, 0, 1);
+    }
+    function dayAt(clientX) {
+      return clamp(Math.floor(view.start + across(clientX) * view.days), 0, count - 1);
+    }
+    // New numbers for a translated line. They live in data-i18n-vars, where
+    // i18n.js reads them again when the language changes.
+    function say(el, english, numbers) {
+      var vars = JSON.parse(el.getAttribute('data-i18n-vars'));
+      for (var name in numbers) vars[name] = String(numbers[name]);
+      el.setAttribute('data-i18n-vars', JSON.stringify(vars));
+      el.textContent = menuLabel(el.getAttribute('data-i18n'), english).replace(/\{(\w+)\}/g, function (match, key) {
+        return key in vars ? vars[key] : match;
+      });
+    }
+
+    function mark(day) {
+      marked = day;
+      if (day === null) { overlay.hide(); return; }
+      var x = clamp(xAt(day + 0.5), frame.left, frame.left + frame.plotW);
+      overlay.show(x.toFixed(1), frame.y(total[day]).toFixed(1), String(total[day]), iso(day));
+      say(tooltipSplit, 'day {day} · night {night} · upstream {up}', { day: total[day] - night[day], night: night[day], up: upstream[day] });
+      tooltip.classList.toggle('is-left', x > frame.width / 2);
+      scrubber.value = String(day);
+      scrubber.setAttribute('aria-valuetext', iso(day) + ' · ' + total[day] + ' · ' + tooltipSplit.textContent);
+    }
+
+    // Night at the baseline, the rest of the day on top. Wide columns get a
+    // rounded top and a gap; a day narrower than a pixel is still drawn.
+    function drawBars(add) {
+      var width = Math.min(24, perDay - (perDay >= 6 ? 2 : perDay >= 3 ? 1 : 0));
+      var wide = width >= 4;
+      var shapes = { day: '', night: '' };
+      function column(name, x0, x1, low, high, isTop) {
+        var r = wide && isTop ? Math.min(4, (x1 - x0) / 2, low - high) : 0;
+        shapes[name] += 'M' + x0.toFixed(2) + ' ' + low.toFixed(2) + 'V' + (high + r).toFixed(2) +
+          (r ? 'q0 ' + -r.toFixed(2) + ' ' + r.toFixed(2) + ' ' + -r.toFixed(2) : '') + 'H' + (x1 - r).toFixed(2) +
+          (r ? 'q' + r.toFixed(2) + ' 0 ' + r.toFixed(2) + ' ' + r.toFixed(2) : '') + 'V' + low.toFixed(2) + 'Z';
+      }
+      for (var day = Math.max(0, Math.floor(view.start)); day < Math.min(count, view.start + view.days); day++) {
+        var x0 = Math.max(frame.left, xAt(day + 0.5) - width / 2);
+        var x1 = Math.min(frame.left + frame.plotW, xAt(day + 0.5) + width / 2);
+        if (x1 <= x0) continue;
+        var top = frame.y(total[day]), split = frame.y(night[day]);
+        if (night[day]) column('night', x0, x1, frame.base, split, night[day] === total[day]);
+        if (night[day] < total[day]) {
+          var gap = wide && night[day] ? Math.min(2, Math.max(0, split - top - 1.5)) : 0;
+          column('day', x0, x1, split - gap, top, true);
+        }
+      }
+      ['day', 'night'].forEach(function (name) {
+        if (shapes[name]) add('path', { class: 'pr-bars pr-tone-' + name, fill: 'currentColor', d: shapes[name] });
+      });
+    }
+
+    // Far out: months over years. Close up: day numbers over months. The period
+    // that is already running at the left edge keeps its label there.
+    function drawAxis(add) {
+      var near = perDay >= 2.4;
+      var dayStep = perDay >= 24 ? 1 : perDay >= 12 ? 2 : perDay >= 4.8 ? 5 : 10;
+      var monthStep = [1, 2, 3, 4, 6].filter(function (step) { return step * 30 * perDay >= MIN_MONTH_GAP; })[0] || 12;
+      var periods = [];
+      var from = Math.max(0, Math.floor(view.start));
+      function label(x, row, text, anchor, key) {
+        var attrs = { class: 'stars-x-label', x: x.toFixed(1), y: frame.base + FONT_PX + 6 + 16 * row, 'text-anchor': anchor };
+        if (key) attrs['data-i18n'] = key;
+        add('text', attrs, text);
+      }
+      for (var day = from; day < Math.min(count, view.start + view.days); day++) {
+        var date = new Date(firstDay + day * 86400000);
+        var number = date.getUTCDate(), month = date.getUTCMonth();
+        var x = xAt(day), middle = xAt(day + 0.5);
+        var opens = number === 1 && x >= frame.left;
+        if (near) {
+          var shown = dayStep === 1 || (dayStep === 2 ? number % 2 === 1 && number < 31 : number === 1 || (number % dayStep === 0 && number <= 30 - dayStep));
+          if (shown && middle >= frame.left && middle <= frame.left + frame.plotW) label(middle, 0, String(number), 'middle');
+        } else if (opens && month % monthStep === 0 && x <= frame.width - 34) {
+          label(x, 0, menuLabel('month.' + MONTHS[month], MONTHS[month]), 'start', 'month.' + MONTHS[month]);
+        }
+        if (opens) {
+          add('line', { class: 'stars-grid', x1: x.toFixed(1), x2: x.toFixed(1), y1: month ? frame.base : frame.top, y2: frame.base + 5 });
+        }
+        if (day === from || (opens && (near || month === 0))) {
+          var period = { x: Math.max(frame.left, x), text: iso(day).slice(0, near ? 7 : 4) };
+          var room = near ? 60 : 38;
+          if (periods.length && period.x - periods[periods.length - 1].x < room) periods.pop();
+          if (!periods.length || period.x <= frame.width - room) periods.push(period);
+        }
+      }
+      periods.forEach(function (period) { label(period.x, 1, period.text, 'start'); });
+    }
+
+    // What the window holds: every day whose middle is inside it. The end is
+    // open, so a window of 15 days is 15 days wherever it starts.
+    function report() {
+      var first = clamp(Math.ceil(view.start - 0.5), 0, count - 1);
+      var last = clamp(Math.ceil(view.start + view.days - 0.5) - 1, 0, count - 1);
+      var sums = { merged: 0, night: 0, up: 0, quiet: 0 };
+      for (var day = first; day <= last; day++) {
+        sums.merged += total[day];
+        sums.night += night[day];
+        sums.up += upstream[day];
+        if (!total[day]) sums.quiet++;
+      }
+      var dates = iso(first) + ' – ' + iso(last);
+      if (dates !== windowDates.textContent) {
+        windowDates.textContent = dates;
+        // Spoken once the window rests; the scrubber speaks for itself.
+        clearTimeout(statusTimer);
+        if (document.activeElement !== scrubber) statusTimer = setTimeout(function () {
+          status.textContent = windowDates.textContent + ' · ' + windowTotals.textContent;
+        }, 500);
+      }
+      say(windowTotals, 'merged\u00a0{merged}, of them upstream\u00a0{up}\u00a0· days without merges\u00a0{quiet}',
+        { merged: sums.merged, up: sums.up, quiet: sums.quiet });
+      say(legendDay, 'Day {from}–{to}: {n}', { n: sums.merged - sums.night });
+      say(legendNight, 'Night {from}–{to}: {n}', { n: sums.night });
+      presets.forEach(function (button) {
+        var days = Math.min(count, Number(button.dataset.days));
+        var active = days === view.days && Math.abs(view.start - (button.dataset.edge === 'start' ? 0 : count - days)) < 0.5;
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+      zooms.forEach(function (button) {
+        button.setAttribute('aria-disabled', String(view.days === (button.dataset.zoom > 1 ? count : minDays)));
+      });
+      // The scrubber starts from a day on screen, so focusing it never jumps away.
+      if (marked === null) scrubber.value = String(clamp(Number(scrubber.value), first, last));
+    }
+
+    function draw() {
+      var add = drawFrame(svg, frame);
+      drawAxis(add);
+      drawBars(add);
+      mark(marked !== null && marked + 0.5 >= view.start && marked + 0.5 < view.start + view.days ? marked : null);
+      report();
+    }
+
+    // Move the window: the track gets its length for this zoom, the scroll
+    // position the window's first day.
+    function place(days, start) {
+      view.days = clamp(days, minDays, count);
+      view.start = clamp(start, 0, count - view.days);
+      perDay = frame.plotW / view.days;
+      stage.style.width = frame.width + 'px';
+      track.style.width = frame.width + (count - view.days) * perDay + 'px';
+      scroller.scrollLeft = view.start * perDay;
+      scrolled = scroller.scrollLeft;
+      draw();
+    }
+
+    // Zoom while the day at `at` (0 to 1 across the plot) stays where it is.
+    function zoomTo(days, at) {
+      days = clamp(days, minDays, count);
+      place(days, view.start + (view.days - days) * at);
+    }
+    function zoomBy(factor) { // around the marked day, else around the middle
+      zoomTo(view.days * factor, marked === null ? 0.5 : (marked + 0.5 - view.start) / view.days);
+    }
+
+    function refresh() {
+      var width = scroller.clientWidth;
+      if (width < 60) return; // the tab is closed
+      if (frame && frame.width === width && scroller.scrollLeft === scrolled) return;
+      if (!frame || frame.width !== width) {
+        frame = chartFrame(width, Math.max.apply(null, total), 2);
+        scrubber.style.width = frame.plotW + 'px';
+        scrubber.style.marginLeft = frame.left + 'px';
+      }
+      place(view.days, view.start);
+    }
+
+    var waiting = false;
+    scroller.addEventListener('scroll', function () {
+      if (waiting) return;
+      waiting = true;
+      window.requestAnimationFrame(function () {
+        waiting = false;
+        if (!frame || !scroller.clientWidth || scroller.scrollLeft === scrolled) return;
+        scrolled = scroller.scrollLeft;
+        // The last pixel is the last day, whatever the browser rounds.
+        var atEnd = scroller.scrollWidth - scroller.clientWidth - scrolled < 1;
+        view.start = atEnd ? count - view.days : clamp(scrolled / perDay, 0, count - view.days);
+        draw();
+      });
+    });
+
+    presets.forEach(function (button) {
+      button.addEventListener('click', function () {
+        place(Number(button.dataset.days), button.dataset.edge === 'start' ? 0 : count);
+      });
+    });
+    zooms.forEach(function (button) {
+      button.addEventListener('click', function () { zoomBy(Number(button.dataset.zoom)); });
+    });
+
+    // Ctrl or Cmd with the wheel, which is also what a trackpad pinch sends.
+    // The plain wheel keeps scrolling the page.
+    scroller.addEventListener('wheel', function (event) {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      zoomTo(view.days * Math.exp(clamp(event.deltaY, -30, 30) * 0.01), across(event.clientX));
+    }, { passive: false });
+
+    // Two fingers zoom; one finger is the browser's own scrolling.
+    var pinch = null;
+    function fingers(touches) {
+      return {
+        gap: Math.max(24, Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY)),
+        at: across((touches[0].clientX + touches[1].clientX) / 2)
+      };
+    }
+    scroller.addEventListener('touchstart', function (event) {
+      if (event.touches.length !== 2) { pinch = null; return; }
+      var start = fingers(event.touches);
+      pinch = { gap: start.gap, days: view.days, day: view.start + start.at * view.days };
+    }, { passive: true });
+    scroller.addEventListener('touchmove', function (event) {
+      if (!pinch || event.touches.length !== 2) return;
+      if (event.cancelable) event.preventDefault();
+      var now = fingers(event.touches);
+      var days = clamp(pinch.days * pinch.gap / now.gap, minDays, count);
+      place(days, pinch.day - now.at * days);
+    }, { passive: false });
+    ['touchend', 'touchcancel'].forEach(function (type) {
+      scroller.addEventListener(type, function () { pinch = null; });
+    });
+
+    // A mouse has no swipe: it drags the days. Without a pressed button it
+    // reads them, like on the star chart. A tap selects a day.
+    var drag = null;
+    stage.addEventListener('pointerdown', function (event) {
+      if (event.pointerType !== 'mouse' || event.button !== 0) return;
+      drag = { x: event.clientX, left: scroller.scrollLeft };
+      stage.setPointerCapture(event.pointerId);
+    });
+    stage.addEventListener('pointermove', function (event) {
+      if (event.pointerType === 'touch' || !frame) return;
+      if (drag && (stage.classList.contains('is-dragging') || Math.abs(event.clientX - drag.x) > 4)) {
+        stage.classList.add('is-dragging');
+        scroller.scrollLeft = drag.left + drag.x - event.clientX;
+      } else {
+        mark(dayAt(event.clientX));
+      }
+    });
+    ['pointerup', 'pointercancel'].forEach(function (type) {
+      stage.addEventListener(type, function () {
+        drag = null;
+        stage.classList.remove('is-dragging');
+      });
+    });
+    stage.addEventListener('pointerleave', function (event) {
+      if (event.pointerType !== 'touch' && document.activeElement !== scrubber) mark(null);
+    });
+    stage.addEventListener('click', function (event) { mark(dayAt(event.clientX)); });
+
+    // The scrubber reads single days, and brings a day outside the window into it.
+    function pick() {
+      var day = Number(scrubber.value);
+      var start = Math.min(day, Math.max(view.start, day + 1 - view.days));
+      if (start !== view.start) place(view.days, start);
+      mark(day);
+    }
+    scrubber.addEventListener('focus', pick);
+    scrubber.addEventListener('input', pick);
+    scrubber.addEventListener('blur', function () { mark(null); });
+
+    panel.addEventListener('keydown', function (event) {
+      if (event.ctrlKey || event.metaKey || event.altKey || !frame) return;
+      if (event.key === 'Escape') mark(null);
+      if (event.target !== scroller && event.target !== scrubber) return;
+      if (event.key === '+' || event.key === '=') zoomBy(0.5);
+      else if (event.key === '-') zoomBy(2);
+      else if (event.target === scroller && event.key === 'Home') place(view.days, 0);
+      else if (event.target === scroller && event.key === 'End') place(view.days, count);
+      else return;
+      event.preventDefault();
+    });
+
+    [panel.querySelector('.pr-range'), panel.querySelector('.pr-zoom'), scrubber].forEach(function (control) { control.hidden = false; });
+    new ResizeObserver(function () { window.requestAnimationFrame(refresh); }).observe(scroller);
+    return { refresh: refresh };
+  }
+
+  // One card, two charts. The tab list appears only when it works: without
+  // JavaScript both charts are simply on the page.
+  function initChartTabs(timeline) {
+    var list = document.querySelector('.chart-tabs');
+    if (!list) return;
+    var tabs = Array.from(list.querySelectorAll('[role="tab"]'));
+    function owns(tab) { return tab.getAttribute('aria-controls').split(' '); }
+
+    function show(tab) {
+      if (tab.getAttribute('aria-selected') === 'true' && !list.hidden) return;
+      var top = list.getBoundingClientRect().top;
+      tabs.forEach(function (other) {
+        var active = other === tab;
+        other.setAttribute('aria-selected', String(active));
+        other.tabIndex = active ? 0 : -1;
+        owns(other).forEach(function (id) { document.getElementById(id).hidden = !active; });
+      });
+      if (timeline) timeline.refresh();
+      // On a phone the copy above the tabs changes height with them: keep the
+      // tabs under the finger.
+      if (!list.hidden) window.scrollBy({ top: list.getBoundingClientRect().top - top, behavior: 'instant' });
+      list.hidden = false;
+    }
+    // A link to either chart opens its tab.
+    function follow(id, jump) {
+      tabs.forEach(function (tab) {
+        if (!id || owns(tab).indexOf(id) === -1) return;
+        show(tab);
+        if (jump) document.getElementById(id).scrollIntoView();
+      });
+    }
+
+    tabs.forEach(function (tab) {
+      tab.addEventListener('click', function () { show(tab); });
+    });
+    list.addEventListener('keydown', function (event) {
+      var step = { ArrowLeft: -1, ArrowRight: 1, Home: -tabs.indexOf(event.target), End: -1 - tabs.indexOf(event.target) }[event.key];
+      if (step === undefined) return;
+      event.preventDefault();
+      var next = tabs[(tabs.indexOf(event.target) + step + tabs.length) % tabs.length];
+      show(next);
+      next.focus({ preventScroll: true });
+    });
+    document.querySelectorAll('a[href="#pr-timeline"]').forEach(function (link) {
+      link.addEventListener('click', function () { follow('pr-timeline', false); });
+    });
+    window.addEventListener('hashchange', function () { follow(window.location.hash.slice(1), true); });
+    show(tabs[0]);
+    follow(window.location.hash.slice(1), true);
+  }
+
   // ==== Interactive UI Features ==== //
   function initInteractiveFeatures() {
     // Scroll progress bar
@@ -899,12 +1369,8 @@
 
     // Stars chart tooltip & crosshair
     var starsSvg = document.querySelector('.stars-chart svg');
-    var tooltip = document.querySelector('.stars-chart .stars-tooltip');
-    var tooltipValue = tooltip && tooltip.querySelector('.stars-tooltip-value');
-    var tooltipDate  = tooltip && tooltip.querySelector('.stars-tooltip-date');
     if (starsSvg) {
-      var crosshair = starsSvg.querySelector('.stars-crosshair');
-      var hoverDot  = starsSvg.querySelector('.stars-hover-dot');
+      var overlay   = chartOverlay(starsSvg, document.querySelector('.stars-chart .stars-tooltip'));
       var hitArea   = starsSvg.querySelector('.stars-hit-area');
       var polyline  = starsSvg.querySelector('.stars-line');
       var points    = [];
@@ -951,29 +1417,14 @@
       var scrubber = document.querySelector('.stars-scrubber');
       function showPoint(n) {
         if (!n) return;
+        var date = n.date || getDateForX(n.x);
         if (scrubber) {
           scrubber.value = String(n.idx);
-          scrubber.setAttribute('aria-valuetext', (n.date || getDateForX(n.x)) + ' · ' + n.stars + '★');
+          scrubber.setAttribute('aria-valuetext', date + ' · ' + n.stars + '★');
         }
-        if (crosshair) {
-          crosshair.setAttribute('x1', n.x);
-          crosshair.setAttribute('x2', n.x);
-          crosshair.setAttribute('opacity', '1');
-        }
-        if (hoverDot) {
-          hoverDot.setAttribute('cx', n.x);
-          hoverDot.setAttribute('cy', n.y);
-          hoverDot.setAttribute('opacity', '1');
-        }
-        if (tooltipValue) tooltipValue.textContent = n.stars + '★';
-        if (tooltipDate)  tooltipDate.textContent  = n.date || getDateForX(n.x);
-        if (tooltip) tooltip.classList.add('is-active');
+        overlay.show(n.x, n.y, n.stars + '★', date);
       }
-      function hidePoint() {
-        if (crosshair) crosshair.setAttribute('opacity', '0');
-        if (hoverDot)  hoverDot.setAttribute('opacity', '0');
-        if (tooltip)   tooltip.classList.remove('is-active');
-      }
+      var hidePoint = overlay.hide;
       function showSelectedDate() { showPoint(points[Number(scrubber.value)]); }
       hoverTarget.addEventListener('pointermove', function (e) {
         showPoint(nearest(clientToSvgX(e.clientX)));
@@ -1001,24 +1452,7 @@
       // dropped). Any failure here falls back to the static no-JS markup.
       if (adaptive) {
         try {
-          var SVG_NS = 'http://www.w3.org/2000/svg';
-          var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-          var FONT_PX = 12;
-          var MIN_MONTH_GAP = 40; // ~3-char 12px mono label + breathing room
           var renderW = 0;
-          function monthLabel(key, fallback) {
-            return window.PortfolioI18n ? window.PortfolioI18n.translate(root.dataset.lang, key) : fallback;
-          }
-          function make(tag, attrs) {
-            var el = document.createElementNS(SVG_NS, tag);
-            for (var name in attrs) el.setAttribute(name, attrs[name]);
-            return el;
-          }
-          // Insert every rebuilt layer before the crosshair so the overlay
-          // (crosshair + hover dot) stays on top; title/desc stay first.
-          function addLayer(el) {
-            starsSvg.insertBefore(el, crosshair && crosshair.parentNode === starsSvg ? crosshair : starsSvg.lastChild);
-          }
           function renderChart(cssW) {
             cssW = Math.round(cssW);
             // If the container is collapsed/hidden at init (cssW 0), keep the
@@ -1028,48 +1462,21 @@
             if (cssW === renderW) return;
             renderW = cssW;
             var count = series.length;
-            var maximum = Math.max.apply(null, series);
-            var ceiling = Math.max(10, Math.ceil(maximum / 10) * 10);
-            var cssH = Math.round(Math.max(180, Math.min(340, cssW * 340 / 960)));
-            // Left margin sized for the widest y label at FONT_PX (IBM Plex
-            // Mono is ~0.62em per glyph) plus padding; bottom fits the 12px
-            // month labels below the axis.
-            var left = Math.ceil(String(ceiling).length * FONT_PX * 0.62) + 10;
-            var right = 10, top = 10, bottom = FONT_PX + 18;
-            var plotW = Math.max(10, cssW - left - right);
-            var plotH = Math.max(40, cssH - top - bottom);
-            function xAt(i) { return left + plotW * i / (count - 1); }
-            function yAt(v) { return top + plotH * (1 - v / ceiling); }
-
-            // Drop the previous layout (static or rebuilt) before redrawing.
-            starsSvg.querySelectorAll('.stars-hit-area, .stars-grid, .stars-y-label, .stars-line, .stars-end, .stars-x-label').forEach(function (el) {
-              if (el.parentNode) el.parentNode.removeChild(el);
-            });
-
-            addLayer(make('rect', { class: 'stars-hit-area', x: left, y: 0, width: plotW, height: cssH, fill: 'transparent' }));
-
-            var ticks = [0, Math.ceil(ceiling / 2), ceiling];
-            ticks.forEach(function (value) {
-              var y = yAt(value).toFixed(1);
-              addLayer(make('line', { class: 'stars-grid', x1: left, x2: left + plotW, y1: y, y2: y }));
-              // text-anchor end keeps 3-digit ceilings from spilling a few
-              // px into the plot area (the default 'start' would draw from
-              // x rightwards into the grid).
-              var label = make('text', { class: 'stars-y-label', x: left - 6, y: y, 'text-anchor': 'end' });
-              label.textContent = value;
-              addLayer(label);
-            });
+            var frame = chartFrame(cssW, Math.max.apply(null, series), 1);
+            var left = frame.left, right = frame.right;
+            function xAt(i) { return left + frame.plotW * i / (count - 1); }
+            var add = drawFrame(starsSvg, frame);
 
             points = series.map(function (value, i) {
-              return { x: xAt(i), y: yAt(value), stars: value, date: getDateForIdx(i, count), idx: i };
+              return { x: xAt(i), y: frame.y(value), stars: value, date: getDateForIdx(i, count), idx: i };
             });
-            addLayer(make('polyline', {
+            add('polyline', {
               class: 'stars-line',
               points: points.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' '),
               'data-series': seriesAttr
-            }));
+            });
             var last = points[points.length - 1];
-            addLayer(make('circle', { class: 'stars-end', cx: last.x.toFixed(1), cy: last.y.toFixed(1), r: 5 }));
+            add('circle', { class: 'stars-end', cx: last.x.toFixed(1), cy: last.y.toFixed(1), r: 5 });
 
             // Month labels: same day-1 (plus series start) anchors as the
             // generator, thinned to MIN_MONTH_GAP so narrow containers show
@@ -1090,21 +1497,13 @@
             }
             kept.forEach(function (candidate, i) {
               var x = Math.min(Math.max(candidate.x, left), cssW - right);
-              var attrs = { class: 'stars-x-label', x: x.toFixed(1), y: cssH - bottom + FONT_PX + 6, 'data-i18n': 'month.' + MONTHS[candidate.month] };
+              var attrs = { class: 'stars-x-label', x: x.toFixed(1), y: frame.base + FONT_PX + 6, 'data-i18n': 'month.' + MONTHS[candidate.month] };
               // Keep edge labels from being clipped by the container.
               if (i === 0 && x - left < 14) attrs['text-anchor'] = 'start';
               else if (i === kept.length - 1 && (cssW - right) - x < 14) attrs['text-anchor'] = 'end';
               else attrs['text-anchor'] = 'middle';
-              var label = make('text', attrs);
-              label.textContent = monthLabel(attrs['data-i18n'], MONTHS[candidate.month]);
-              addLayer(label);
+              add('text', attrs, menuLabel(attrs['data-i18n'], MONTHS[candidate.month]));
             });
-
-            if (crosshair) {
-              crosshair.setAttribute('y1', top.toFixed(1));
-              crosshair.setAttribute('y2', (top + plotH).toFixed(1));
-            }
-            starsSvg.setAttribute('viewBox', '0 0 ' + cssW + ' ' + cssH);
             if (scrubber && document.activeElement === scrubber) showSelectedDate();
           }
           renderChart(starsSvg.getBoundingClientRect().width);
@@ -1176,6 +1575,7 @@
         return new Date(ms).toISOString().slice(0, 10);
       }
     }
+    initChartTabs(initTimeline());
 
     // Copy buttons & toast
     var toast = document.getElementById('copy-toast');

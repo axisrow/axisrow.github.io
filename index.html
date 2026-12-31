@@ -112,8 +112,8 @@
       }
     }());
   </script>
-  <link rel="stylesheet" href="styles.css?v=pr-meter-20261231" />
-  <link rel="stylesheet" href="skins.css?v=pr-meter-20261231" media="screen" />
+  <link rel="stylesheet" href="styles.css?v=pr-timeline-20261231" />
+  <link rel="stylesheet" href="skins.css?v=pr-timeline-20261231" media="screen" />
 </head>
 <body>
   <div id="scroll-progress" class="scroll-progress" aria-hidden="true"></div>
@@ -193,7 +193,7 @@
           </div>
           <dl class="hero-stats" data-i18n-attr="aria-label:hero.statsLabel" aria-label="Open-source statistics">
             <div>
-              <dt data-i18n="hero.prsLabel">Merged PRs</dt>
+              <dt data-i18n="hero.prsLabel">Merged upstream PRs</dt>
               <dd><span data-profile-value="merged_upstream_prs" data-target="216">216</span></dd>
             </div>
             <div>
@@ -222,11 +222,27 @@
         </div>
         <div class="stars-field-copy veil-panel">
           <p class="eyebrow"><span>01</span> <span data-i18n="stars.eyebrow">Momentum</span></p>
+          <div id="stars-copy">
           <h2 class="section-title" data-i18n="stars.title">Star history</h2>
           <p class="section-note"><span data-i18n="stars.sectionNote">The chart keeps stars on original repositories even after removal. Tracking began on </span>2026-03-01.</p>
           <div class="stars-current"><strong>177★</strong><span>2026-12-31 · <span data-i18n="stars.currentLabel">cumulative</span></span></div>
+          </div>
+          <div id="pr-timeline-copy">
+            <h2 class="section-title" data-i18n="pr.timelineTitle">Merged PRs by day</h2>
+            <p class="section-note" data-i18n="pr.timelineNote" data-i18n-vars='{"own":"11","up":"14"}'>Public portfolio only: 11 own and 14 upstream repositories. Each merged PR counts once, whoever opened it, on the UTC+8 date of its merge.</p>
+            <div class="stars-current"><strong>3088</strong><span>2025-11-19 – 2026-12-31 · <span data-i18n="pr.split" data-i18n-vars='{"own":"2872","up":"216"}'>own repositories&nbsp;2872&nbsp;· upstream&nbsp;216</span></span></div>
+            <dl class="pr-edges">
+              <div><dt data-i18n="pr.firstDays" data-i18n-vars='{"n":"90"}'>First 90 days</dt><dd>7</dd></div>
+              <div><dt data-i18n="pr.latestDays" data-i18n-vars='{"n":"90"}'>Latest 90 days</dt><dd>859</dd></div>
+            </dl>
+          </div>
         </div>
         <div class="stars-chart">
+        <div class="chart-tabs" role="tablist" aria-label="Chart" data-i18n-attr="aria-label:stars.tabs" hidden>
+          <button class="chart-tab" id="stars-tab" type="button" role="tab" aria-controls="stars-view stars-copy" aria-selected="true" data-i18n="nav.stars">Stars</button>
+          <button class="chart-tab" id="pr-timeline-tab" type="button" role="tab" aria-controls="pr-timeline pr-timeline-copy" aria-selected="false" tabindex="-1" data-i18n="pr.tab">Merged PRs</button>
+        </div>
+        <div class="stars-view" id="stars-view" role="tabpanel" aria-labelledby="stars-tab">
         <svg viewBox="0 0 960 340" role="img" aria-labelledby="stars-chart-title stars-chart-desc">
           <title id="stars-chart-title" data-i18n-meta="stars.chartTitle" data-i18n-vars='{"startDate":"2026-03-01"}'>Recorded stars on original repositories since 2026-03-01</title>
           <desc id="stars-chart-desc" data-i18n-meta="stars.chartDesc" data-i18n-vars='{"count":"177","endDate":"2026-12-31"}'>The chart ends at 177 stars on 2026-12-31.</desc>
@@ -256,6 +272,102 @@
         <div class="stars-tooltip" aria-hidden="true">
           <strong class="stars-tooltip-value">177★</strong>
           <span class="stars-tooltip-date">2026-12-31</span>
+        </div>
+        </div>
+        <div class="stars-view" id="pr-timeline" role="tabpanel" aria-labelledby="pr-timeline-tab">
+          <div class="pr-range" role="group" aria-label="Period" data-i18n-attr="aria-label:pr.range" hidden>
+            <button class="chart-pill is-active" type="button" aria-pressed="true" data-days="408" data-i18n="pr.period.all">All time</button>
+            <button class="chart-pill" type="button" aria-pressed="false" data-days="90" data-edge="start" data-i18n="pr.rangeStart">Start</button>
+            <button class="chart-pill" type="button" aria-pressed="false" data-days="90" data-i18n="pr.rangeDays" data-i18n-vars='{"n":"90"}'>90 days</button>
+            <button class="chart-pill" type="button" aria-pressed="false" data-days="30" data-i18n="pr.period.month">30 days</button>
+          </div>
+          <div class="pr-window">
+            <p><strong>2025-11-19 – 2026-12-31</strong> <span data-i18n="pr.windowTotals" data-i18n-vars='{"merged":"3088","up":"216","quiet":"137"}'>merged&nbsp;3088, of them upstream&nbsp;216&nbsp;· days without merges&nbsp;137</span></p>
+            <div class="pr-zoom" hidden>
+              <button class="chart-pill" type="button" data-zoom="2" aria-disabled="true" aria-label="Zoom out" data-i18n-attr="aria-label:pr.zoomOut">−</button>
+              <button class="chart-pill" type="button" data-zoom="0.5" aria-disabled="false" aria-label="Zoom in" data-i18n-attr="aria-label:pr.zoomIn">+</button>
+            </div>
+          </div>
+          <div class="pr-plot">
+            <div class="pr-scroll" role="group" tabindex="0" aria-label="Merged PRs by day, scrolls sideways" data-i18n-attr="aria-label:pr.timelineScroll" data-start="2025-11-19" data-total="2 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 2 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 4 5 8 2 6 4 7 2 5 3 10 34 2 0 15 0 4 17 9 7 11 10 1 30 9 3 9 5 0 4 8 7 20 7 6 5 23 9 7 8 7 2 3 7 4 14 2 1 1 10 2 5 10 4 19 14 13 19 7 4 0 0 1 0 1 0 0 1 2 0 0 0 0 0 1 2 22 16 13 5 31 25 20 25 16 24 30 23 27 37 36 15 5 0 5 10 3 16 6 1 1 0 14 15 43 2 14 66 2 12 28 41 16 6 0 13 17 8 18 18 0 0 0 0 0 10 1 8 1 7 6 9 3 9 2 4 15 4 5 2 9 0 0 0 39 25 0 0 6 14 18 14 40 2 16 8 4 3 1 5 7 32 8 3 23 13 33 25 44 10 10 17 22 26 60 57 10 27 36 18 12 13 9 4 15 14 12 19 24 3 2 5 2 5 3 2 2 0 10 15 9 2 7 5 3 0 4 1 7 2 2 10 2 6 1 3 13 16 6 0 2 2 6 11 12 17 22 7 1 38 24 13 6 17 14 26 33 9 14 32 12 19 11 4 8 1 8 7 11 2 6 4 5 9 11 1 2 19 0 1 1 1 3 5 6 16 13 8 15 4 10 0 3 0 15 21 19 40 12 6 15 11 17 6 0 8 16 13 6 9 17 12 5 14 3 0 9 4 0 0 2 0" data-night="0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 1 0 0 0 0 0 0 4 0 0 12 0 0 0 1 0 0 0 0 2 0 0 0 0 0 0 2 0 0 1 1 0 0 4 0 1 0 0 1 0 0 2 0 0 0 0 0 0 3 0 0 5 0 5 1 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 12 2 1 0 6 1 3 8 1 0 6 1 0 0 0 0 0 3 0 0 0 0 1 3 0 0 2 0 1 0 8 2 1 0 0 1 0 0 2 0 0 0 0 0 0 0 6 0 0 0 0 2 1 0 0 1 2 0 0 1 0 0 0 15 0 0 0 0 0 4 2 12 0 1 0 0 1 0 0 0 6 4 0 0 0 0 0 2 4 0 0 3 2 11 9 0 0 6 0 0 0 6 0 0 2 0 0 1 0 0 2 0 0 0 0 0 0 0 0 1 0 0 1 1 0 0 0 0 0 0 0 0 1 0 0 1 0 1 0 0 0 0 0 0 0 5 0 0 0 1 2 0 0 0 1 3 1 0 2 4 2 0 0 0 1 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 1 0 1 0 0 0 1 1 0 0 0 0 0 0 0 0 1 0 0 0 0 3 0 0 2 10 7 1 3 10 0 0 0 0 0 2 1 0 0 1 0" data-upstream="2 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 0 1 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 3 0 0 1 0 1 1 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 1 1 0 0 1 0 0 0 1 0 0 0 0 1 0 2 0 0 0 0 0 2 2 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 4 10 0 0 11 17 8 4 6 10 8 11 0 1 5 7 10 1 0 1 1 2 1 2 2 6 0 2 1 1 1 0 2 0 1 1 1 0 0 0 0 1 0 2 0 0 0 0 0 0 0 3 29 0 0 0 0 1 0 0 0 1 1 1 1 0 0 0 1 0 0 0 1 0 0 0 0">
+              <div class="pr-track"><div class="pr-stage">
+              <svg viewBox="0 0 960 340" role="img" aria-labelledby="pr-timeline-title pr-timeline-desc">
+                <title id="pr-timeline-title" data-i18n-meta="pr.timelineChart">Merged pull requests per day, Asia/Shanghai (UTC+8)</title>
+                <desc id="pr-timeline-desc" data-i18n-meta="pr.timelineDesc" data-i18n-vars='{"merged":"3088","start":"2025-11-19","end":"2026-12-31","night":"298","from":"02:00","to":"08:00","peakDate":"2026-06-20","peak":"66","quiet":"137"}'>3088 merged pull requests from 2025-11-19 to 2026-12-31, 298 of them between 02:00 and 08:00. Highest day: 2026-06-20, 66. Days without merges: 137.</desc>
+                <line class="stars-grid" x1="54" x2="936" y1="298.0" y2="298.0" />
+                <text class="stars-y-label" x="44" y="298.0">0</text>
+                <line class="stars-grid" x1="54" x2="936" y1="160.0" y2="160.0" />
+                <text class="stars-y-label" x="44" y="160.0">35</text>
+                <line class="stars-grid" x1="54" x2="936" y1="22.0" y2="22.0" />
+                <text class="stars-y-label" x="44" y="22.0">70</text>
+                <path class="pr-bars pr-tone-day" stroke="currentColor" stroke-width="2.16" d="M55.1 298.0V290.1M230.2 298.0V290.1M232.3 298.0V294.1M273.4 298.0V294.1M284.2 298.0V282.2M286.4 294.1V278.3M288.6 298.0V266.5M290.7 298.0V290.1M292.9 294.1V274.3M295.0 298.0V282.2M297.2 298.0V270.4M299.4 298.0V290.1M301.5 298.0V278.3M303.7 298.0V286.2M305.8 298.0V258.6M308.0 282.2V163.9M310.2 298.0V290.1M314.5 250.7V238.9M318.8 298.0V282.2M321.0 298.0V231.0M323.1 294.1V262.5M325.3 298.0V270.4M327.5 298.0V254.6M329.6 298.0V258.6M331.8 298.0V294.1M333.9 290.1V179.7M336.1 298.0V262.5M338.3 298.0V286.2M340.4 298.0V262.5M342.6 298.0V278.3M346.9 298.0V282.2M349.1 290.1V266.5M351.2 298.0V270.4M353.4 298.0V219.1M355.6 294.1V270.4M357.7 294.1V274.3M359.9 298.0V278.3M362.1 298.0V207.3M364.2 282.2V262.5M366.4 298.0V270.4M368.5 294.1V266.5M370.7 298.0V270.4M372.9 298.0V290.1M375.0 294.1V286.2M377.2 298.0V270.4M379.3 298.0V282.2M381.5 290.1V242.8M383.7 298.0V290.1M385.8 298.0V294.1M388.0 298.0V294.1M390.2 298.0V258.6M392.3 298.0V290.1M394.5 298.0V278.3M396.6 286.2V258.6M398.8 298.0V282.2M401.0 298.0V223.1M403.1 278.3V242.8M405.3 298.0V246.7M407.4 278.3V223.1M409.6 294.1V270.4M411.8 290.1V282.2M418.3 298.0V294.1M422.6 298.0V294.1M429.1 298.0V294.1M431.2 298.0V290.1M444.2 298.0V294.1M446.4 298.0V290.1M448.5 298.0V211.3M450.7 298.0V234.9M452.8 298.0V246.7M455.0 298.0V278.3M457.2 290.1V175.8M459.3 250.7V199.4M461.5 290.1V219.1M463.7 294.1V199.4M465.8 298.0V234.9M468.0 274.3V203.4M470.1 294.1V179.7M472.3 286.2V207.3M474.5 266.5V191.5M476.6 294.1V152.1M478.8 298.0V156.1M480.9 274.3V238.9M483.1 294.1V278.3M487.4 298.0V278.3M489.6 298.0V258.6M491.8 298.0V286.2M493.9 298.0V234.9M496.1 286.2V274.3M498.2 298.0V294.1M500.4 298.0V294.1M504.7 298.0V242.8M506.9 294.1V238.9M509.1 286.2V128.5M511.2 298.0V290.1M513.4 298.0V242.8M515.5 290.1V37.8M517.7 298.0V290.1M519.9 294.1V250.7M522.0 298.0V187.6M524.2 266.5V136.3M526.3 290.1V234.9M528.5 294.1V274.3M532.8 298.0V246.7M535.0 294.1V231.0M537.2 298.0V266.5M539.3 298.0V227.0M541.5 290.1V227.0M554.4 298.0V258.6M556.6 298.0V294.1M558.8 274.3V266.5M560.9 298.0V294.1M563.1 298.0V270.4M565.3 298.0V274.3M567.4 298.0V262.5M569.6 290.1V286.2M571.7 294.1V262.5M573.9 298.0V290.1M576.1 298.0V282.2M578.2 294.1V238.9M580.4 290.1V282.2M582.6 298.0V278.3M584.7 298.0V290.1M586.9 294.1V262.5M595.5 238.9V144.2M597.7 298.0V199.4M604.2 298.0V274.3M606.3 298.0V242.8M608.5 282.2V227.0M610.7 290.1V242.8M612.8 250.7V140.3M615.0 298.0V290.1M617.1 294.1V234.9M619.3 298.0V266.5M621.5 298.0V282.2M623.6 294.1V286.2M625.8 298.0V294.1M627.9 298.0V278.3M630.1 298.0V270.4M632.3 274.3V171.8M634.4 282.2V266.5M636.6 298.0V286.2M638.8 298.0V207.3M640.9 298.0V246.7M643.1 298.0V167.9M645.2 298.0V199.4M647.4 290.1V124.5M649.6 282.2V258.6M651.7 298.0V258.6M653.9 298.0V231.0M656.1 286.2V211.3M658.2 290.1V195.5M660.4 254.6V61.4M662.5 262.5V73.3M664.7 298.0V258.6M666.9 298.0V191.5M669.0 274.3V156.1M671.2 298.0V227.0M673.3 298.0V250.7M675.5 298.0V246.7M677.7 274.3V262.5M679.8 298.0V282.2M682.0 298.0V238.9M684.2 290.1V242.8M686.3 298.0V250.7M688.5 298.0V223.1M690.6 294.1V203.4M692.8 298.0V286.2M695.0 298.0V290.1M697.1 290.1V278.3M699.3 298.0V290.1M701.4 298.0V278.3M703.6 298.0V286.2M705.8 298.0V290.1M707.9 298.0V290.1M712.3 298.0V258.6M714.4 298.0V238.9M716.6 294.1V262.5M718.7 298.0V290.1M720.9 298.0V270.4M723.1 294.1V278.3M725.2 294.1V286.2M729.6 298.0V282.2M731.7 298.0V294.1M733.9 298.0V270.4M736.0 298.0V290.1M738.2 298.0V290.1M740.4 298.0V258.6M742.5 298.0V290.1M744.7 294.1V274.3M746.8 298.0V294.1M749.0 298.0V286.2M751.2 294.1V246.7M753.3 298.0V234.9M755.5 294.1V274.3M759.8 298.0V290.1M762.0 298.0V290.1M764.1 298.0V274.3M766.3 298.0V254.6M768.5 298.0V250.7M770.6 298.0V231.0M772.8 278.3V211.3M774.9 298.0V270.4M777.1 298.0V294.1M779.3 298.0V148.2M781.4 294.1V203.4M783.6 290.1V246.7M785.8 298.0V274.3M787.9 298.0V231.0M790.1 298.0V242.8M792.2 294.1V195.5M794.4 286.2V167.9M796.6 294.1V262.5M798.7 298.0V242.8M800.9 290.1V171.8M803.1 282.2V250.7M805.2 290.1V223.1M807.4 298.0V254.6M809.5 298.0V282.2M811.7 298.0V266.5M816.0 298.0V266.5M818.2 298.0V270.4M820.3 294.1V254.6M822.5 298.0V290.1M824.7 298.0V274.3M826.8 298.0V282.2M829.0 298.0V278.3M831.2 298.0V262.5M833.3 298.0V254.6M835.5 298.0V294.1M837.6 298.0V290.1M839.8 298.0V223.1M844.1 298.0V294.1M846.3 298.0V294.1M850.6 298.0V286.2M852.8 294.1V278.3M854.9 298.0V274.3M857.1 298.0V234.9M859.3 298.0V246.7M861.4 294.1V266.5M863.6 294.1V238.9M865.7 298.0V282.2M867.9 298.0V258.6M872.2 298.0V286.2M876.6 298.0V238.9M878.7 298.0V215.2M880.9 298.0V223.1M883.0 294.1V140.3M885.2 298.0V250.7M887.4 298.0V274.3M889.5 298.0V238.9M891.7 298.0V254.6M893.8 286.2V231.0M896.0 298.0V274.3M900.3 290.1V266.5M902.5 258.6V234.9M904.7 270.4V246.7M906.8 294.1V274.3M909.0 286.2V262.5M911.1 258.6V231.0M913.3 298.0V250.7M915.5 298.0V278.3M917.6 298.0V242.8M919.8 298.0V286.2M924.1 290.1V262.5M926.3 294.1V282.2M932.8 294.1V290.1" />
+                <path class="pr-bars pr-tone-night" stroke="currentColor" stroke-width="2.16" d="M85.3 298.0V294.1M228.0 298.0V294.1M286.4 298.0V294.1M292.9 298.0V294.1M308.0 298.0V282.2M314.5 298.0V250.7M323.1 298.0V294.1M333.9 298.0V290.1M349.1 298.0V290.1M355.6 298.0V294.1M357.7 298.0V294.1M364.2 298.0V282.2M368.5 298.0V294.1M375.0 298.0V294.1M381.5 298.0V290.1M396.6 298.0V286.2M403.1 298.0V278.3M407.4 298.0V278.3M409.6 298.0V294.1M411.8 298.0V290.1M457.2 298.0V290.1M459.3 298.0V250.7M461.5 298.0V290.1M463.7 298.0V294.1M468.0 298.0V274.3M470.1 298.0V294.1M472.3 298.0V286.2M474.5 298.0V266.5M476.6 298.0V294.1M480.9 298.0V274.3M483.1 298.0V294.1M496.1 298.0V286.2M506.9 298.0V294.1M509.1 298.0V286.2M515.5 298.0V290.1M519.9 298.0V294.1M524.2 298.0V266.5M526.3 298.0V290.1M528.5 298.0V294.1M535.0 298.0V294.1M541.5 298.0V290.1M558.8 298.0V274.3M569.6 298.0V290.1M571.7 298.0V294.1M578.2 298.0V294.1M580.4 298.0V290.1M586.9 298.0V294.1M595.5 298.0V238.9M608.5 298.0V282.2M610.7 298.0V290.1M612.8 298.0V250.7M617.1 298.0V294.1M623.6 298.0V294.1M632.3 298.0V274.3M634.4 298.0V282.2M647.4 298.0V290.1M649.6 298.0V282.2M656.1 298.0V286.2M658.2 298.0V290.1M660.4 298.0V254.6M662.5 298.0V262.5M669.0 298.0V274.3M677.7 298.0V274.3M684.2 298.0V290.1M690.6 298.0V294.1M697.1 298.0V290.1M716.6 298.0V294.1M723.1 298.0V294.1M725.2 298.0V294.1M744.7 298.0V294.1M751.2 298.0V294.1M755.5 298.0V294.1M772.8 298.0V278.3M781.4 298.0V294.1M783.6 298.0V290.1M792.2 298.0V294.1M794.4 298.0V286.2M796.6 298.0V294.1M800.9 298.0V290.1M803.1 298.0V282.2M805.2 298.0V290.1M813.9 298.0V294.1M820.3 298.0V294.1M848.4 298.0V294.1M852.8 298.0V294.1M861.4 298.0V294.1M863.6 298.0V294.1M883.0 298.0V294.1M893.8 298.0V286.2M900.3 298.0V290.1M902.5 298.0V258.6M904.7 298.0V270.4M906.8 298.0V294.1M909.0 298.0V286.2M911.1 298.0V258.6M924.1 298.0V290.1M926.3 298.0V294.1M932.8 298.0V294.1" />
+                <text class="stars-x-label" x="79.9" y="316" text-anchor="start" data-i18n="month.Dec">Dec</text>
+                <text class="stars-x-label" x="147.0" y="316" text-anchor="start" data-i18n="month.Jan">Jan</text>
+                <text class="stars-x-label" x="214.0" y="316" text-anchor="start" data-i18n="month.Feb">Feb</text>
+                <text class="stars-x-label" x="274.5" y="316" text-anchor="start" data-i18n="month.Mar">Mar</text>
+                <text class="stars-x-label" x="341.5" y="316" text-anchor="start" data-i18n="month.Apr">Apr</text>
+                <text class="stars-x-label" x="406.4" y="316" text-anchor="start" data-i18n="month.May">May</text>
+                <text class="stars-x-label" x="473.4" y="316" text-anchor="start" data-i18n="month.Jun">Jun</text>
+                <text class="stars-x-label" x="538.2" y="316" text-anchor="start" data-i18n="month.Jul">Jul</text>
+                <text class="stars-x-label" x="605.2" y="316" text-anchor="start" data-i18n="month.Aug">Aug</text>
+                <text class="stars-x-label" x="672.3" y="316" text-anchor="start" data-i18n="month.Sep">Sep</text>
+                <text class="stars-x-label" x="737.1" y="316" text-anchor="start" data-i18n="month.Oct">Oct</text>
+                <text class="stars-x-label" x="804.1" y="316" text-anchor="start" data-i18n="month.Nov">Nov</text>
+                <text class="stars-x-label" x="869.0" y="316" text-anchor="start" data-i18n="month.Dec">Dec</text>
+                <text class="stars-x-label" x="54.0" y="334" text-anchor="start">2025</text>
+                <text class="stars-x-label" x="147.0" y="334" text-anchor="start">2026</text>
+                <line class="stars-crosshair" x1="0" x2="0" y1="22.0" y2="298.0" opacity="0" />
+                <circle class="stars-hover-dot" cx="0" cy="0" r="4" opacity="0" />
+              </svg>
+              </div></div>
+            </div>
+            <input class="stars-scrubber pr-scrubber" type="range" min="0" max="407" value="407" aria-label="Explore merged PRs by day" data-i18n-attr="aria-label:pr.timelineExplore" hidden />
+            <div class="stars-tooltip" aria-hidden="true">
+              <strong class="stars-tooltip-value">0</strong>
+              <span class="stars-tooltip-date">2026-12-31</span>
+              <span class="pr-tooltip-split" data-i18n="pr.dayDetail" data-i18n-vars='{"day":"0","night":"0","up":"0"}'>day 0 · night 0 · upstream 0</span>
+            </div>
+          </div>
+          <ul class="pr-legend">
+            <li class="pr-tone-day"><span data-i18n="pr.legendDay" data-i18n-vars='{"from":"08:00","to":"02:00","n":"2790"}'>Day 08:00–02:00: 2790</span></li>
+            <li class="pr-tone-night"><span data-i18n="pr.legendNight" data-i18n-vars='{"from":"02:00","to":"08:00","n":"298"}'>Night 02:00–08:00: 298</span></li>
+          </ul>
+          <p class="pr-note" data-i18n="pr.timelineFoot" data-i18n-vars='{"time":"14:20"}'>Night is a fixed reporting interval in UTC+8, not a record of sleep. The last day ends at the snapshot, 14:20.</p>
+          <p class="visually-hidden" role="status"></p>
+          <details class="pr-hours-data">
+            <summary id="pr-months-title" data-i18n="pr.monthsTable">Merged PRs month by month</summary>
+            <div class="pr-table-wrap" role="region" aria-labelledby="pr-months-title" tabindex="0">
+            <table class="pr-table" aria-labelledby="pr-months-title">
+              <thead>
+                <tr>
+                  <th scope="col" data-i18n="pr.theadMonth">Month</th>
+                  <th scope="col" data-i18n="pr.tab">Merged PRs</th>
+                  <th scope="col" data-i18n="pr.theadNight">Night</th>
+                  <th scope="col" data-i18n="pr.scope.upstream">Upstream</th>
+                  <th scope="col" data-i18n="pr.theadQuiet">Days without merges</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">2025-11</th><td>2</td><td>0</td><td>2</td><td>11</td></tr>
+                <tr><th scope="row">2025-12</th><td>1</td><td>1</td><td>1</td><td>30</td></tr>
+                <tr><th scope="row">2026-01</th><td>0</td><td>0</td><td>0</td><td>31</td></tr>
+                <tr><th scope="row">2026-02</th><td>5</td><td>1</td><td>2</td><td>24</td></tr>
+                <tr><th scope="row">2026-03</th><td>217</td><td>21</td><td>0</td><td>6</td></tr>
+                <tr><th scope="row">2026-04</th><td>227</td><td>20</td><td>6</td><td>1</td></tr>
+                <tr><th scope="row">2026-05</th><td>288</td><td>35</td><td>1</td><td>10</td></tr>
+                <tr><th scope="row">2026-06</th><td>459</td><td>38</td><td>0</td><td>3</td></tr>
+                <tr><th scope="row">2026-07</th><td>201</td><td>30</td><td>8</td><td>10</td></tr>
+                <tr><th scope="row">2026-08</th><td>606</td><td>67</td><td>4</td><td>0</td></tr>
+                <tr><th scope="row">2026-09</th><td>211</td><td>14</td><td>11</td><td>2</td></tr>
+                <tr><th scope="row">2026-10</th><td>377</td><td>22</td><td>103</td><td>1</td></tr>
+                <tr><th scope="row">2026-11</th><td>211</td><td>8</td><td>39</td><td>1</td></tr>
+                <tr><th scope="row">2026-12</th><td>283</td><td>41</td><td>39</td><td>7</td></tr>
+                <tr class="is-total"><th scope="row" data-i18n="pr.period.all">All time</th><td>3088</td><td>298</td><td>216</td><td>137</td></tr>
+              </tbody>
+            </table>
+            </div>
+          </details>
         </div>
         </div>
       </div>
@@ -446,7 +558,7 @@
           <section class="pr-panel" aria-labelledby="pr-counts-title">
             <h3 class="pr-title" id="pr-counts-title" data-i18n="pr.countsTitle">Merged and closed pull requests</h3>
             <p class="pr-total"><strong>3088</strong><span data-i18n="pr.mergedTotal">merged pull requests, all time</span></p>
-            <p class="pr-split" data-i18n="pr.split" data-i18n-vars='{"own":"2872","up":"216"}'>own repositories 2872 · upstream 216</p>
+            <p class="pr-split" data-i18n="pr.split" data-i18n-vars='{"own":"2872","up":"216"}'>own repositories&nbsp;2872&nbsp;· upstream&nbsp;216</p>
             <dl class="pr-authors">
               <div>
                 <dt data-i18n="pr.scope.own">Own repositories</dt>
@@ -481,56 +593,56 @@
             <p class="pr-note" data-i18n="pr.definitions">Merged: GitHub records a merge time. Closed without merge: closed and never merged, not counted as accepted. Open pull requests are not counted. Every window runs back from the snapshot time.</p>
           </section>
           <section class="pr-panel" aria-labelledby="pr-hours-title">
-            <h3 class="pr-title" id="pr-hours-title" data-i18n="pr.hoursTitle">Merged PRs by hour</h3>
+            <h3 class="pr-title" id="pr-hours-title" data-i18n="pr.hoursTitle">Merged PRs, day and night</h3>
             <p class="pr-lead" data-i18n="pr.lead">I do not just talk about agentic development. I work this way myself: agents can keep working on tasks while I sleep.</p>
-            <div class="pr-chart" aria-hidden="true">
-              <p class="pr-chart-range">00:00–06:00</p>
-              <div class="pr-chart-plot">
-                <span class="pr-chart-band" style="width: 25.0%"></span>
-                <span class="pr-chart-grid" style="top: 100.0%"></span>
-                <span class="pr-chart-tick" style="top: 100.0%">0</span>
-                <span class="pr-chart-grid" style="top: 66.67%"></span>
-                <span class="pr-chart-tick" style="top: 66.67%">100</span>
-                <span class="pr-chart-grid" style="top: 33.33%"></span>
-                <span class="pr-chart-tick" style="top: 33.33%">200</span>
-                <span class="pr-chart-grid" style="top: 0.0%"></span>
-                <span class="pr-chart-tick" style="top: 0.0%">300</span>
-                <div class="pr-chart-cols">
-                  <div class="pr-chart-col is-night" title="00:00–01:00 · 224"><span class="pr-chart-value" style="bottom: calc(74.67% + 4px)">224</span><span class="pr-chart-bar" style="height: 74.67%"></span></div>
-                  <div class="pr-chart-col is-night" title="01:00–02:00 · 173"><span class="pr-chart-bar" style="height: 57.67%"></span></div>
-                  <div class="pr-chart-col is-night" title="02:00–03:00 · 124"><span class="pr-chart-bar" style="height: 41.33%"></span></div>
-                  <div class="pr-chart-col is-night" title="03:00–04:00 · 62"><span class="pr-chart-bar" style="height: 20.67%"></span></div>
-                  <div class="pr-chart-col is-night" title="04:00–05:00 · 37"><span class="pr-chart-bar" style="height: 12.33%"></span></div>
-                  <div class="pr-chart-col is-night" title="05:00–06:00 · 29"><span class="pr-chart-bar" style="height: 9.67%"></span></div>
-                  <div class="pr-chart-col" title="06:00–07:00 · 17"><span class="pr-chart-bar" style="height: 5.67%"></span></div>
-                  <div class="pr-chart-col" title="07:00–08:00 · 29"><span class="pr-chart-bar" style="height: 9.67%"></span></div>
-                  <div class="pr-chart-col" title="08:00–09:00 · 46"><span class="pr-chart-bar" style="height: 15.33%"></span></div>
-                  <div class="pr-chart-col" title="09:00–10:00 · 146"><span class="pr-chart-bar" style="height: 48.67%"></span></div>
-                  <div class="pr-chart-col" title="10:00–11:00 · 186"><span class="pr-chart-bar" style="height: 62.0%"></span></div>
-                  <div class="pr-chart-col" title="11:00–12:00 · 197"><span class="pr-chart-bar" style="height: 65.67%"></span></div>
-                  <div class="pr-chart-col" title="12:00–13:00 · 174"><span class="pr-chart-bar" style="height: 58.0%"></span></div>
-                  <div class="pr-chart-col" title="13:00–14:00 · 163"><span class="pr-chart-bar" style="height: 54.33%"></span></div>
-                  <div class="pr-chart-col" title="14:00–15:00 · 138"><span class="pr-chart-bar" style="height: 46.0%"></span></div>
-                  <div class="pr-chart-col" title="15:00–16:00 · 157"><span class="pr-chart-bar" style="height: 52.33%"></span></div>
-                  <div class="pr-chart-col" title="16:00–17:00 · 146"><span class="pr-chart-bar" style="height: 48.67%"></span></div>
-                  <div class="pr-chart-col" title="17:00–18:00 · 136"><span class="pr-chart-bar" style="height: 45.33%"></span></div>
-                  <div class="pr-chart-col" title="18:00–19:00 · 129"><span class="pr-chart-bar" style="height: 43.0%"></span></div>
-                  <div class="pr-chart-col" title="19:00–20:00 · 114"><span class="pr-chart-bar" style="height: 38.0%"></span></div>
-                  <div class="pr-chart-col" title="20:00–21:00 · 179"><span class="pr-chart-bar" style="height: 59.67%"></span></div>
-                  <div class="pr-chart-col" title="21:00–22:00 · 159"><span class="pr-chart-bar" style="height: 53.0%"></span></div>
-                  <div class="pr-chart-col" title="22:00–23:00 · 165"><span class="pr-chart-bar" style="height: 55.0%"></span></div>
-                  <div class="pr-chart-col" title="23:00–00:00 · 158"><span class="pr-chart-bar" style="height: 52.67%"></span></div>
-                </div>
-              </div>
-              <div class="pr-chart-x">
-<span>00</span><span></span><span></span><span>03</span><span></span><span></span><span>06</span><span></span><span></span><span>09</span><span></span><span></span><span>12</span><span></span><span></span><span>15</span><span></span><span></span><span>18</span><span></span><span></span><span>21</span><span></span><span></span>              </div>
-            </div>
-            <p class="visually-hidden" data-i18n="pr.hoursDesc" data-i18n-vars='{"merged":"3088","first":"2025-11-19","last":"2026-12-30","night":"649"}'>Histogram of 3088 merged pull requests by local hour of the merge timestamp in Asia/Shanghai, 2025-11-19 to 2026-12-30. 649 of them were merged between 00:00 and 06:00.</p>
+            <p class="pr-night"><strong>298</strong> <span data-i18n="pr.nightOf" data-i18n-vars='{"merged":"3088","from":"02:00","to":"08:00"}'>of 3088 merged PRs fall between 02:00 and 08:00</span> · <span data-i18n="pr.nightNote">a fixed reporting interval, not a record of sleep</span></p>
             <p class="pr-note" data-i18n="pr.hoursPeriod" data-i18n-vars='{"first":"2025-11-19","last":"2026-12-30","merged":"3088"}'>Asia/Shanghai (UTC+8) · 2025-11-19 – 2026-12-30 · 3088 merged PRs</p>
-            <p class="pr-night"><strong>649</strong> <span data-i18n="pr.nightOf" data-i18n-vars='{"merged":"3088"}'>of 3088 merged PRs fall between 00:00 and 06:00</span> · <span data-i18n="pr.nightNote">a fixed reporting interval, not a record of sleep</span></p>
+            <p class="pr-note"><a class="pr-link" href="#pr-timeline" data-i18n="pr.timelineLink">See every day on the timeline</a></p>
             <p class="pr-note" data-i18n="pr.disclaimer">The chart shows when GitHub recorded each public merge. A merge timestamp is not a measure of working hours or agent runtime, and not proof of sleep or round-the-clock activity.</p>
             <details class="pr-hours-data">
               <summary data-i18n="pr.hoursTable">Merged PRs hour by hour</summary>
+              <div class="pr-chart" aria-hidden="true">
+                <div class="pr-chart-plot">
+                  <span class="pr-chart-band" style="left: 8.33%; width: 25.0%"><span class="pr-chart-range">02:00–08:00</span></span>
+                  <span class="pr-chart-grid" style="top: 100.0%"></span>
+                  <span class="pr-chart-tick" style="top: 100.0%">0</span>
+                  <span class="pr-chart-grid" style="top: 66.67%"></span>
+                  <span class="pr-chart-tick" style="top: 66.67%">100</span>
+                  <span class="pr-chart-grid" style="top: 33.33%"></span>
+                  <span class="pr-chart-tick" style="top: 33.33%">200</span>
+                  <span class="pr-chart-grid" style="top: 0.0%"></span>
+                  <span class="pr-chart-tick" style="top: 0.0%">300</span>
+                  <div class="pr-chart-cols">
+                    <div class="pr-chart-col" title="00:00–01:00 · 224"><span class="pr-chart-value" style="bottom: calc(74.67% + 4px)">224</span><span class="pr-chart-bar" style="height: 74.67%"></span></div>
+                    <div class="pr-chart-col" title="01:00–02:00 · 173"><span class="pr-chart-bar" style="height: 57.67%"></span></div>
+                    <div class="pr-chart-col is-night" title="02:00–03:00 · 124"><span class="pr-chart-bar" style="height: 41.33%"></span></div>
+                    <div class="pr-chart-col is-night" title="03:00–04:00 · 62"><span class="pr-chart-bar" style="height: 20.67%"></span></div>
+                    <div class="pr-chart-col is-night" title="04:00–05:00 · 37"><span class="pr-chart-bar" style="height: 12.33%"></span></div>
+                    <div class="pr-chart-col is-night" title="05:00–06:00 · 29"><span class="pr-chart-bar" style="height: 9.67%"></span></div>
+                    <div class="pr-chart-col is-night" title="06:00–07:00 · 17"><span class="pr-chart-bar" style="height: 5.67%"></span></div>
+                    <div class="pr-chart-col is-night" title="07:00–08:00 · 29"><span class="pr-chart-bar" style="height: 9.67%"></span></div>
+                    <div class="pr-chart-col" title="08:00–09:00 · 46"><span class="pr-chart-bar" style="height: 15.33%"></span></div>
+                    <div class="pr-chart-col" title="09:00–10:00 · 146"><span class="pr-chart-bar" style="height: 48.67%"></span></div>
+                    <div class="pr-chart-col" title="10:00–11:00 · 186"><span class="pr-chart-bar" style="height: 62.0%"></span></div>
+                    <div class="pr-chart-col" title="11:00–12:00 · 197"><span class="pr-chart-bar" style="height: 65.67%"></span></div>
+                    <div class="pr-chart-col" title="12:00–13:00 · 174"><span class="pr-chart-bar" style="height: 58.0%"></span></div>
+                    <div class="pr-chart-col" title="13:00–14:00 · 163"><span class="pr-chart-bar" style="height: 54.33%"></span></div>
+                    <div class="pr-chart-col" title="14:00–15:00 · 138"><span class="pr-chart-bar" style="height: 46.0%"></span></div>
+                    <div class="pr-chart-col" title="15:00–16:00 · 157"><span class="pr-chart-bar" style="height: 52.33%"></span></div>
+                    <div class="pr-chart-col" title="16:00–17:00 · 146"><span class="pr-chart-bar" style="height: 48.67%"></span></div>
+                    <div class="pr-chart-col" title="17:00–18:00 · 136"><span class="pr-chart-bar" style="height: 45.33%"></span></div>
+                    <div class="pr-chart-col" title="18:00–19:00 · 129"><span class="pr-chart-bar" style="height: 43.0%"></span></div>
+                    <div class="pr-chart-col" title="19:00–20:00 · 114"><span class="pr-chart-bar" style="height: 38.0%"></span></div>
+                    <div class="pr-chart-col" title="20:00–21:00 · 179"><span class="pr-chart-bar" style="height: 59.67%"></span></div>
+                    <div class="pr-chart-col" title="21:00–22:00 · 159"><span class="pr-chart-bar" style="height: 53.0%"></span></div>
+                    <div class="pr-chart-col" title="22:00–23:00 · 165"><span class="pr-chart-bar" style="height: 55.0%"></span></div>
+                    <div class="pr-chart-col" title="23:00–00:00 · 158"><span class="pr-chart-bar" style="height: 52.67%"></span></div>
+                  </div>
+                </div>
+                <div class="pr-chart-x">
+<span>00</span><span></span><span></span><span>03</span><span></span><span></span><span>06</span><span></span><span></span><span>09</span><span></span><span></span><span>12</span><span></span><span></span><span>15</span><span></span><span></span><span>18</span><span></span><span></span><span>21</span><span></span><span></span>                </div>
+              </div>
+              <p class="visually-hidden" data-i18n="pr.hoursDesc" data-i18n-vars='{"merged":"3088","first":"2025-11-19","last":"2026-12-30","night":"298","from":"02:00","to":"08:00"}'>Histogram of 3088 merged pull requests by local hour of the merge timestamp in Asia/Shanghai, 2025-11-19 to 2026-12-30. 298 of them were merged between 02:00 and 08:00.</p>
               <table class="pr-table">
                 <thead>
                   <tr>
@@ -540,11 +652,11 @@
                 </thead>
                 <tbody>
                   <tr>
-                    <th scope="row">00:00 <small class="pr-night-tag" data-i18n="pr.nightTag">night interval</small></th>
+                    <th scope="row">00:00</th>
                     <td>224</td>
                   </tr>
                   <tr>
-                    <th scope="row">01:00 <small class="pr-night-tag" data-i18n="pr.nightTag">night interval</small></th>
+                    <th scope="row">01:00</th>
                     <td>173</td>
                   </tr>
                   <tr>
@@ -564,11 +676,11 @@
                     <td>29</td>
                   </tr>
                   <tr>
-                    <th scope="row">06:00</th>
+                    <th scope="row">06:00 <small class="pr-night-tag" data-i18n="pr.nightTag">night interval</small></th>
                     <td>17</td>
                   </tr>
                   <tr>
-                    <th scope="row">07:00</th>
+                    <th scope="row">07:00 <small class="pr-night-tag" data-i18n="pr.nightTag">night interval</small></th>
                     <td>29</td>
                   </tr>
                   <tr>
@@ -2028,8 +2140,8 @@
     </div>
   </dialog>
   <script src="effect-skins.js?v=skins-20261212"></script>
-  <script src="i18n.js?v=pr-meter-20261231"></script>
-  <script src="site-skins.js?v=skins-20261212"></script>
-  <script src="main.js?v=pickers-20261212"></script>
+  <script src="i18n.js?v=pr-timeline-20261231"></script>
+  <script src="site-skins.js?v=pr-timeline-20261231"></script>
+  <script src="main.js?v=pr-timeline-20261231"></script>
 </body>
 </html>

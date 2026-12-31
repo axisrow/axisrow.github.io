@@ -524,8 +524,9 @@ test('the verified PR counter block is one view of the committed dataset', async
   const bars = [...block.matchAll(/class="pr-chart-col( is-night)?" title="\d\d:00–\d\d:00 · (\d+)"/g)];
   assert.equal(bars.length, 24);
   assert.deepEqual(bars.map((match) => Number(match[2])), hours);
-  assert.equal(bars.filter((match) => match[1]).length, 6);  // 00:00–06:00, end exclusive
-  assert.equal(bars.slice(0, 6).reduce((sum, match) => sum + Number(match[2]), 0), hours.slice(0, 6).reduce((a, b) => a + b, 0));
+  const nightHours = bars.flatMap((match, hour) => (match[1] ? [hour] : []));
+  assert.deepEqual(nightHours, [2, 3, 4, 5, 6, 7]);  // 02:00–08:00, end exclusive
+  assert.ok(block.includes(`<strong>${nightHours.reduce((sum, hour) => sum + hours[hour], 0)}</strong> <span data-i18n="pr.nightOf"`));
   assert.match(block, /Asia\/Shanghai \(UTC\+8\)/);
   assert.match(block, /data-i18n="pr\.disclaimer">[^<]*A merge timestamp is not a measure of working hours/);
 });
@@ -538,7 +539,7 @@ test('the PR counter block ships English defaults that mirror the en dictionary'
   for (const [, key, rawVars, text] of nodes) {
     const vars = rawVars ? JSON.parse(rawVars) : null;
     const expected = translate('en', key).replace(/\{(\w+)\}/g, (token, name) => (vars && name in vars ? vars[name] : token));
-    assert.equal(text, expected, key);
+    assert.equal(text.replaceAll('&nbsp;', '\u00a0'), expected, key);
   }
 });
 

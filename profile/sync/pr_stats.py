@@ -2,8 +2,9 @@
 """Refresh the public pull-request dataset behind the portfolio PR counter.
 
 One collector, one dataset (``profile/data/pr-stats.json``): generate.py derives
-the counter, the period table, the label triage and the hour histogram from that
-file, so the numbers shown on the page cannot disagree with each other.
+the counter, the period table, the label triage, the daily timeline and the hour
+profile from that file, so the numbers shown on the page cannot disagree with
+each other.
 
 The scope is fixed before the first request and covers public repositories only:
 
@@ -39,7 +40,7 @@ import re
 import sys
 import urllib.parse
 from collections import Counter
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -57,7 +58,8 @@ DEFAULT_OUT = ROOT / "data" / "pr-stats.json"
 
 SCOPES = ("own", "upstream")
 TIMEZONE = "Asia/Shanghai"
-NIGHT_START, NIGHT_STOP = 0, 6  # fixed reporting interval 00:00–06:00 local, end exclusive
+NIGHT_START, NIGHT_STOP = 2, 8  # fixed reporting interval 02:00–08:00 local, end exclusive
+EDGE_DAYS = 90  # the timeline compares its first and its latest days
 WINDOWS = (("day", 1), ("week", 7), ("month", 30))  # rolling, counted back from generated_at
 CATEGORIES = ("feature", "bugfix", "regression", "other", "undefined")
 REASONS = ("conflict", "insufficient_evidence", "no_matching_label", "label_not_applied")
@@ -217,11 +219,12 @@ def hour_chart(hours: dict) -> dict:
     """Columns for the 24-hour histogram, as percentages of a fixed-height plot.
 
     Plain HTML rather than a scaled SVG: the axis text keeps its CSS size on a
-    phone. The night interval is the first six columns, and the y axis stops
-    at a clean step above the tallest hour.
+    phone. The night interval is one unbroken run of columns, and the y axis
+    stops at a clean step above the tallest hour.
     """
     counts = hours["counts"]
-    share = {"night_share": (NIGHT_STOP - NIGHT_START) / 24}  # the band behind the night columns
+    # The band behind the night columns.
+    share = {"night_left": round(100 * NIGHT_START / 24, 2), "night_share": (NIGHT_STOP - NIGHT_START) / 24}
     if not max(counts):
         return dict(share, bars=[], ticks=[])
     raw = max(counts) / 3
@@ -236,18 +239,84 @@ def hour_chart(hours: dict) -> dict:
     }
 
 
+def day_timeline(merged: list[dict], zone: timezone | ZoneInfo, now: datetime) -> dict | None:
+    """Merged PRs by local calendar day, from the first merge to the snapshot day.
+
+    Every calendar day has its place in the series, so a day without a merge is
+    a zero, never a gap. ``night`` and ``upstream`` are subsets of ``total``:
+    the rest of the day is ``total - night`` and own repositories are
+    ``total - upstream``, for one day as for any run of days. The snapshot day
+    is still running when the data is read, so its column is a partial one.
+
+    Dates are ISO strings: the whole view stays JSON-serialisable. None when
+    nothing was merged: there is no first day to start from.
+    """
+    if not merged:
+        return None
+    merges = [(row["when"].astimezone(zone), row["scope"] == "upstream") for row in merged]
+    start = min(at.date() for at, _ in merges)
+    end = max(now.astimezone(zone).date(), max(at.date() for at, _ in merges))
+    days: list[date] = [start + timedelta(days=index) for index in range((end - start).days + 1)]
+    total, night, upstream = [0] * len(days), [0] * len(days), [0] * len(days)
+    for at, is_upstream in merges:
+        index = (at.date() - start).days
+        total[index] += 1
+        night[index] += is_night(at.hour)
+        upstream[index] += is_upstream
+
+    def span(first: int, last: int) -> dict:
+        """The days ``first``..``last``, both included."""
+        count, nights, ups = (sum(series[first:last + 1]) for series in (total, night, upstream))
+        return {"start": days[first].isoformat(), "end": days[last].isoformat(), "days": last - first + 1,
+                "merged": count, "night": nights, "day": count - nights, "upstream": ups, "own": count - ups,
+                "quiet": total[first:last + 1].count(0)}
+
+    months, opened = [], 0
+    for index, day in enumerate(days):
+        if day.day == 1:
+            opened = index
+        if index == len(days) - 1 or days[index + 1].day == 1:
+            months.append(dict(span(opened, index), month=day.isoformat()[:7]))
+    edge = min(EDGE_DAYS, len(days))
+    peak = max(range(len(days)), key=total.__getitem__)
+    return {
+        "series": {"total": total, "night": night, "upstream": upstream},
+        "all": span(0, len(days) - 1),
+        "first": span(0, edge - 1),
+        "latest": span(len(days) - edge, len(days) - 1),
+        "months": months,
+        "peak": {"date": days[peak].isoformat(), "merged": total[peak]},
+        "until": f"{now.astimezone(zone):%H:%M}",  # local time at which the last, partial day ends
+    }
+
+
 def search_url(query: str) -> str:
     return f"https://github.com/search?{urllib.parse.urlencode({'q': query, 'type': 'pullrequests'})}"
 
 
 def summarize(snapshot: dict) -> dict:
-    """Everything the page shows, derived from the dataset alone."""
+    """Everything the page shows, derived from the dataset alone.
+
+    The dataset's own ``scope`` is the allowlist of public repositories: a row
+    of any other repository counts nowhere, and a pull request that is listed
+    twice counts once. Both are reported as numbers, never by name.
+    """
     now = when(snapshot["generated_at"])
     zone = clock_zone(snapshot.get("timezone", TIMEZONE))
     handle = str(snapshot["handle"]).casefold()
     names, repos = snapshot["labels"], snapshot["repos"]
+    allowed = {index: set(snapshot["scope"][scope]) for index, scope in enumerate(SCOPES)}
+    seen: set[tuple[str, int]] = set()
+    outside = repeated = 0
     rows = []
     for scope, repo, number, author, at, state, tags in snapshot["pulls"]:
+        if repo not in allowed[scope]:
+            outside += 1
+            continue
+        if (key := (repos[repo].casefold(), number)) in seen:
+            repeated += 1
+            continue
+        seen.add(key)
         labels = [names[index] for index in tags]
         merged = state == "m"
         rows.append({
@@ -259,9 +328,13 @@ def summarize(snapshot: dict) -> dict:
             "merged": merged,
             "triage": categorize(labels, snapshot["repo_labels"].get(repos[repo], ())) if merged else None,
         })
+    if outside or repeated:
+        print(f"  WARNING: PR dataset: {outside} rows outside the public scope and {repeated} repeated rows not counted",
+              file=sys.stderr)
     own = [row for row in rows if row["scope"] == "own"]
     upstream = [row for row in rows if row["scope"] == "upstream"]
-    hours = hour_histogram([row for row in rows if row["merged"]], zone)
+    merged_rows = [row for row in rows if row["merged"]]
+    hours = hour_histogram(merged_rows, zone)
 
     def by_handle(subset: list[dict]) -> int:
         return sum(bool(row["author"]) and row["author"].casefold() == handle
@@ -299,9 +372,12 @@ def summarize(snapshot: dict) -> dict:
         "triage_rows": [{"key": cat, "text": TEXT["cat." + cat], "labels": all_view["labels"].get(cat, []),
                          "own": own_view["triage"][cat], "upstream": upstream_view["triage"][cat], "all": all_view["triage"][cat]}
                         for cat in CATEGORIES],
+        # The one night interval of the page: the timeline, the hour profile and every text take it from here.
+        "night": {"start": f"{NIGHT_START:02d}:00", "stop": f"{NIGHT_STOP:02d}:00"},
+        "timeline": day_timeline(merged_rows, zone, now),
         "hours": hours,
         "hours_chart": hour_chart(hours),
-        "triage": {f"{row['repo']}#{row['number']}": row["triage"] for row in rows if row["merged"]},
+        "triage": {f"{row['repo']}#{row['number']}": row["triage"] for row in merged_rows},
         # Registry keys (repo#number) GitHub confirmed as merged in a public
         # repository: a row exists only for an entry that passed that check.
         # The contribution list and the README render only these.

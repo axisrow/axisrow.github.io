@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import unittest
 from datetime import UTC, datetime, timedelta
@@ -264,18 +266,104 @@ class CountingTests(unittest.TestCase):
 
     def test_hour_histogram_marks_the_night_interval(self):
         zone = pr_stats.clock_zone("Asia/Shanghai")
-        for stamp, hour, night in [("2026-12-30T15:59:59Z", 23, False), ("2026-12-30T16:00:00Z", 0, True),
-                                   ("2026-12-30T21:59:59Z", 5, True), ("2026-12-30T22:00:00Z", 6, False)]:
+        for stamp, hour, night in [("2026-12-30T16:00:00Z", 0, False), ("2026-12-30T17:59:59Z", 1, False),
+                                   ("2026-12-30T18:00:00Z", 2, True), ("2026-12-30T23:59:59Z", 7, True),
+                                   ("2026-12-31T00:00:00Z", 8, False), ("2026-12-31T15:59:59Z", 23, False)]:
             self.assertEqual((local_hour(stamp, zone), is_night(local_hour(stamp, zone))), (hour, night), stamp)
-        # UTC evening is the Shanghai night: 00:00, 05:59 and 06:00 local on the same calendar day.
-        stamps = ["2026-12-29T16:00:00Z", "2026-12-30T16:30:00Z", "2026-12-30T21:59:59Z",
-                  "2026-12-30T22:00:00Z", "2026-12-30T01:00:00Z"]  # local hours 0, 0, 5, 6, 9
+        # The UTC evening is the Shanghai night: 01:59, 02:00, 07:59 and 08:00 local.
+        stamps = ["2026-12-29T17:59:59Z", "2026-12-29T18:00:00Z", "2026-12-30T18:30:00Z",
+                  "2026-12-29T23:59:59Z", "2026-12-30T00:00:00Z"]  # local hours 1, 2, 2, 7, 8
         rows = [("own", number + 1, stamp, True, "axisrow", []) for number, stamp in enumerate(stamps)]
-        rows += [("own", 91, stamps[0], False, "axisrow", [])]  # closed without merge: not in the histogram
-        hours = summarize(dataset(rows))["hours"]
-        self.assertEqual((hours["counts"][0], hours["counts"][5], hours["counts"][6], hours["counts"][9]), (2, 1, 1, 1))
+        rows += [("own", 91, stamps[1], False, "axisrow", [])]  # closed without merge: not in the histogram
+        view = summarize(dataset(rows))
+        hours = view["hours"]
+        self.assertEqual([hours["counts"][hour] for hour in (1, 2, 7, 8)], [1, 2, 1, 1])
         self.assertEqual((hours["night"], hours["first"], hours["last"], hours["peak"]),
-                         (3, "2026-12-30", "2026-12-31", 0))
+                         (3, "2026-12-30", "2026-12-31", 2))
+        self.assertEqual(view["night"], {"start": "02:00", "stop": "08:00"})  # what every text on the page says
+
+
+class TimelineTests(unittest.TestCase):
+    """Merged PRs per UTC+8 calendar day, from the same rows as every other number."""
+
+    def timeline(self, *stamps, **extra):
+        rows = [("own", number + 1, stamp, True, "axisrow", []) for number, stamp in enumerate(stamps)]
+        return summarize(dataset(rows, **extra))["timeline"]
+
+    def test_a_day_runs_from_midnight_to_midnight_in_utc_plus_8(self):
+        # 23:59:59 on the 28th, 00:00 and 23:59:59 on the 29th, 00:00 on the 30th in Shanghai.
+        timeline = self.timeline("2026-12-28T15:59:59Z", "2026-12-28T16:00:00Z", "2026-12-29T15:59:59Z", "2026-12-29T16:00:00Z")
+        self.assertEqual((timeline["all"]["start"], timeline["all"]["end"]), ("2026-12-28", "2026-12-30"))
+        self.assertEqual(timeline["series"]["total"], [1, 2, 1])
+
+    def test_night_is_the_part_of_its_own_day_from_02_to_08(self):
+        # 01:59:59, 02:00, 07:59:59 and 08:00 on 30 December in Shanghai.
+        timeline = self.timeline("2026-12-29T17:59:59Z", "2026-12-29T18:00:00Z", "2026-12-29T23:59:59Z", "2026-12-30T00:00:00Z")
+        self.assertEqual(timeline["series"], {"total": [4], "night": [2], "upstream": [0]})
+        self.assertEqual((timeline["all"]["night"], timeline["all"]["day"]), (2, 2))
+
+    def test_a_day_without_merges_is_a_zero_and_the_snapshot_day_closes_the_series(self):
+        timeline = self.timeline("2026-12-25T04:00:00Z", "2026-12-28T04:00:00Z")
+        self.assertEqual(timeline["series"]["total"], [1, 0, 0, 1, 0, 0])  # 25 to 30 December
+        self.assertEqual((timeline["all"]["days"], timeline["all"]["quiet"], timeline["until"]), (6, 4, "20:00"))
+        # 17:00 UTC is already the next day in Shanghai: it is there, still empty.
+        late = self.timeline("2026-12-30T04:00:00Z", generated_at="2026-12-30T17:00:00Z")
+        self.assertEqual((late["series"]["total"], late["all"]["end"], late["until"]), ([1, 0], "2026-12-31", "01:00"))
+
+    def test_a_closed_pr_without_merge_is_not_on_the_timeline(self):
+        rows = [("own", 1, at(days=2), False, "axisrow", []), ("own", 2, at(days=1), True, "axisrow", [])]
+        self.assertEqual(summarize(dataset(rows))["timeline"]["series"]["total"], [1, 0])
+        self.assertIsNone(summarize(dataset(rows[:1]))["timeline"])  # nothing merged: no first day to start from
+
+    def test_repeated_rows_and_repositories_outside_the_scope_count_nowhere(self):
+        """The dataset's scope is the allowlist of public repositories. Whatever
+        else a row says, it changes no number, and the public log gets counts
+        alone."""
+        snapshot = dataset([("own", 1, "2026-12-29T04:00:00Z", True, "axisrow", []),
+                            ("upstream", 2, "2026-12-28T18:30:00Z", True, "axisrow", [])])
+        clean = summarize(snapshot)
+        self.assertEqual(clean["timeline"]["series"], {"total": [2, 0], "night": [1, 0], "upstream": [1, 0]})
+        snapshot["repos"] += ["acme/secret", "Axisrow/Alpha"]
+        snapshot["scope"]["own"].append(3)  # the same repository under another spelling
+        snapshot["pulls"] += [
+            list(snapshot["pulls"][0]),                                     # the same row again
+            [0, 3, 1, "axisrow", "2026-12-29T04:00:00Z", "m", []],          # the same pull request, other spelling
+            [1, 2, 4242, "axisrow", "2026-12-28T18:31:00Z", "m", []],       # a repository outside the scope
+            [0, 0, 77, "axisrow", "2026-12-28T18:32:00Z", "m", []],         # upstream, filed as an own repository
+        ]
+        log = io.StringIO()
+        with contextlib.redirect_stderr(log):
+            view = summarize(snapshot)
+        for key in clean.keys() - {"scope", "verify"}:  # the scope itself, and the search links built from it
+            self.assertEqual(view[key], clean[key], key)
+        self.assertIn("2 rows outside the public scope and 2 repeated rows not counted", log.getvalue())
+        for hidden in ("acme/secret", "4242"):
+            self.assertNotIn(hidden, log.getvalue())
+            self.assertNotIn(hidden, json.dumps(view))
+
+    def test_first_and_latest_days_compare_equally_long_periods(self):
+        timeline = self.timeline("2026-06-01T04:00:00Z", "2026-12-29T04:00:00Z", "2026-12-30T04:00:00Z")
+        first, latest = timeline["first"], timeline["latest"]
+        self.assertEqual((first["days"], latest["days"]), (pr_stats.EDGE_DAYS, pr_stats.EDGE_DAYS))
+        self.assertEqual((first["start"], first["merged"], latest["end"], latest["merged"]), ("2026-06-01", 1, "2026-12-30", 2))
+        short = self.timeline("2026-12-29T04:00:00Z")
+        self.assertEqual((short["first"]["days"], short["latest"]["days"], short["all"]["days"]), (2, 2, 2))
+
+    def test_the_committed_timeline_agrees_with_every_other_number_of_the_page(self):
+        path = Path(pr_stats.__file__).resolve().parents[1] / "data" / "pr-stats.json"
+        view = summarize(json.loads(path.read_text(encoding="utf-8")))
+        timeline = view["timeline"]
+        everything, series = timeline["all"], timeline["series"]
+        self.assertEqual({len(values) for values in series.values()}, {everything["days"]})
+        self.assertEqual((everything["merged"], everything["own"], everything["upstream"], everything["night"]),
+                         (view["all"]["merged"], view["own"]["merged"], view["upstream"]["merged"], view["hours"]["night"]))
+        for key in ("days", "merged", "night", "day", "upstream", "own", "quiet"):
+            self.assertEqual(sum(month[key] for month in timeline["months"]), everything[key], key)
+        for total, night, upstream in zip(series["total"], series["night"], series["upstream"]):
+            self.assertLessEqual(max(night, upstream), total)
+        # The snapshot moment is told once in UTC and once on the timeline's own clock.
+        self.assertRegex(view["generated_time"], r"^\d{4}-\d\d-\d\d \d\d:\d\d UTC$")
+        self.assertRegex(timeline["until"], r"^\d\d:\d\d$")
 
 
 class CategorizeTests(unittest.TestCase):

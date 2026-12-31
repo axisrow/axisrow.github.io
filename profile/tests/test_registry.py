@@ -302,7 +302,7 @@ class ContributionsRegistryTests(unittest.TestCase):
             self.assertEqual(block.count(f'data-i18n="pr.cat.{category}"'), 1, category)
         self.assertEqual(block.count("<li>"), 0)  # the list-size checks above count <li> across this block
         self.assertEqual(block.count('class="pr-chart-col"') + block.count('class="pr-chart-col is-night"'), 24)
-        self.assertEqual(block.count(" is-night"), 6)  # 00:00–06:00, end exclusive
+        self.assertEqual(block.count(" is-night"), 6)  # 02:00–08:00, end exclusive
         badges = re.findall(r'data-i18n="pr\.cat\.([a-z]+)"', html)
         self.assertEqual(len(badges), len(CATEGORIES) + view["upstream"]["merged"])
 

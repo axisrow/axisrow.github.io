@@ -1,3 +1,5 @@
+{# The daily PR timeline shares the card with the star history. Without a PR dataset there is no second tab: unknown is never drawn as zero. #}
+{% set timeline = pr_stats.timeline if pr_stats %}
     <section id="stars" class="section section-stars">
       <div class="visual-field stars-field reveal">
         <div class="stars-field-visual" aria-hidden="true">
@@ -5,11 +7,33 @@
         </div>
         <div class="stars-field-copy veil-panel">
           <p class="eyebrow"><span>01</span> <span data-i18n="stars.eyebrow">Momentum</span></p>
+          <div id="stars-copy">
           <h2 class="section-title" data-i18n="stars.title">Star history</h2>
           <p class="section-note"><span data-i18n="stars.sectionNote">The chart keeps stars on original repositories even after removal. Tracking began on </span>{{ star_history.start_date }}.</p>
           <div class="stars-current"><strong>{{ star_history.chart.latest_total }}★</strong><span>{{ star_history.chart.latest_date }} · <span data-i18n="stars.currentLabel">cumulative</span></span></div>
+          </div>
+{% if timeline %}
+          <div id="pr-timeline-copy">
+            <h2 class="section-title" data-i18n="pr.timelineTitle">Merged PRs by day</h2>
+            <p class="section-note" data-i18n="pr.timelineNote" data-i18n-vars='{"own":"{{ pr_stats.scope.own | length }}","up":"{{ pr_stats.scope.upstream | length }}"}'>Public portfolio only: {{ pr_stats.scope.own | length }} own and {{ pr_stats.scope.upstream | length }} upstream repositories. Each merged PR counts once, whoever opened it, on the UTC+8 date of its merge.</p>
+            <div class="stars-current"><strong>{{ timeline.all.merged }}</strong><span>{{ timeline.all.start }} – {{ timeline.all.end }} · <span data-i18n="pr.split" data-i18n-vars='{"own":"{{ timeline.all.own }}","up":"{{ timeline.all.upstream }}"}'>own repositories&nbsp;{{ timeline.all.own }}&nbsp;· upstream&nbsp;{{ timeline.all.upstream }}</span></span></div>
+{% if timeline.all.days > timeline.first.days %}
+            <dl class="pr-edges">
+              <div><dt data-i18n="pr.firstDays" data-i18n-vars='{"n":"{{ timeline.first.days }}"}'>First {{ timeline.first.days }} days</dt><dd>{{ timeline.first.merged }}</dd></div>
+              <div><dt data-i18n="pr.latestDays" data-i18n-vars='{"n":"{{ timeline.latest.days }}"}'>Latest {{ timeline.latest.days }} days</dt><dd>{{ timeline.latest.merged }}</dd></div>
+            </dl>
+{% endif %}
+          </div>
+{% endif %}
         </div>
         <div class="stars-chart">
+{% if timeline %}
+        <div class="chart-tabs" role="tablist" aria-label="Chart" data-i18n-attr="aria-label:stars.tabs" hidden>
+          <button class="chart-tab" id="stars-tab" type="button" role="tab" aria-controls="stars-view stars-copy" aria-selected="true" data-i18n="nav.stars">Stars</button>
+          <button class="chart-tab" id="pr-timeline-tab" type="button" role="tab" aria-controls="pr-timeline pr-timeline-copy" aria-selected="false" tabindex="-1" data-i18n="pr.tab">Merged PRs</button>
+        </div>
+{% endif %}
+        <div class="stars-view" id="stars-view"{% if timeline %} role="tabpanel" aria-labelledby="stars-tab"{% endif %}>
         <svg viewBox="0 0 {{ star_history.chart.width }} {{ star_history.chart.height }}" role="img" aria-labelledby="stars-chart-title stars-chart-desc">
           <title id="stars-chart-title" data-i18n-meta="stars.chartTitle" data-i18n-vars='{"startDate":"{{ star_history.start_date }}"}'>Recorded stars on original repositories since {{ star_history.start_date }}</title>
           <desc id="stars-chart-desc" data-i18n-meta="stars.chartDesc" data-i18n-vars='{"count":"{{ star_history.chart.latest_total }}","endDate":"{{ star_history.chart.latest_date }}"}'>The chart ends at {{ star_history.chart.latest_total }} stars on {{ star_history.chart.latest_date }}.</desc>
@@ -28,6 +52,88 @@
           <strong class="stars-tooltip-value">{{ star_history.chart.latest_total }}★</strong>
           <span class="stars-tooltip-date">{{ star_history.chart.latest_date }}</span>
         </div>
+        </div>
+{% if timeline %}
+{% set chart = pr_stats.timeline_chart %}
+{% set night = pr_stats.night %}
+        <div class="stars-view" id="pr-timeline" role="tabpanel" aria-labelledby="pr-timeline-tab">
+          <div class="pr-range" role="group" aria-label="Period" data-i18n-attr="aria-label:pr.range" hidden>
+            <button class="chart-pill is-active" type="button" aria-pressed="true" data-days="{{ timeline.all.days }}" data-i18n="pr.period.all">All time</button>
+{% if timeline.all.days > timeline.first.days %}
+            <button class="chart-pill" type="button" aria-pressed="false" data-days="{{ timeline.first.days }}" data-edge="start" data-i18n="pr.rangeStart">Start</button>
+            <button class="chart-pill" type="button" aria-pressed="false" data-days="{{ timeline.latest.days }}" data-i18n="pr.rangeDays" data-i18n-vars='{"n":"{{ timeline.latest.days }}"}'>{{ timeline.latest.days }} days</button>
+            <button class="chart-pill" type="button" aria-pressed="false" data-days="30" data-i18n="pr.period.month">30 days</button>
+{% endif %}
+          </div>
+          <div class="pr-window">
+            <p><strong>{{ timeline.all.start }} – {{ timeline.all.end }}</strong> <span data-i18n="pr.windowTotals" data-i18n-vars='{"merged":"{{ timeline.all.merged }}","up":"{{ timeline.all.upstream }}","quiet":"{{ timeline.all.quiet }}"}'>merged&nbsp;{{ timeline.all.merged }}, of them upstream&nbsp;{{ timeline.all.upstream }}&nbsp;· days without merges&nbsp;{{ timeline.all.quiet }}</span></p>
+            <div class="pr-zoom" hidden>
+              <button class="chart-pill" type="button" data-zoom="2" aria-disabled="true" aria-label="Zoom out" data-i18n-attr="aria-label:pr.zoomOut">−</button>
+              <button class="chart-pill" type="button" data-zoom="0.5" aria-disabled="false" aria-label="Zoom in" data-i18n-attr="aria-label:pr.zoomIn">+</button>
+            </div>
+          </div>
+          <div class="pr-plot">
+            {# The series is the daily total with its night and upstream parts: main.js redraws the columns from it for every zoom and scroll position. #}
+            <div class="pr-scroll" role="group" tabindex="0" aria-label="Merged PRs by day, scrolls sideways" data-i18n-attr="aria-label:pr.timelineScroll" data-start="{{ timeline.all.start }}" data-total="{{ chart.series.total }}" data-night="{{ chart.series.night }}" data-upstream="{{ chart.series.upstream }}">
+              <div class="pr-track"><div class="pr-stage">
+              <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-labelledby="pr-timeline-title pr-timeline-desc">
+                <title id="pr-timeline-title" data-i18n-meta="pr.timelineChart">Merged pull requests per day, Asia/Shanghai (UTC+8)</title>
+                <desc id="pr-timeline-desc" data-i18n-meta="pr.timelineDesc" data-i18n-vars='{"merged":"{{ timeline.all.merged }}","start":"{{ timeline.all.start }}","end":"{{ timeline.all.end }}","night":"{{ timeline.all.night }}","from":"{{ night.start }}","to":"{{ night.stop }}","peakDate":"{{ timeline.peak.date }}","peak":"{{ timeline.peak.merged }}","quiet":"{{ timeline.all.quiet }}"}'>{{ timeline.all.merged }} merged pull requests from {{ timeline.all.start }} to {{ timeline.all.end }}, {{ timeline.all.night }} of them between {{ night.start }} and {{ night.stop }}. Highest day: {{ timeline.peak.date }}, {{ timeline.peak.merged }}. Days without merges: {{ timeline.all.quiet }}.</desc>
+{% for tick in chart.ticks %}
+                <line class="stars-grid" x1="{{ chart.left }}" x2="{{ chart.width - chart.right }}" y1="{{ tick.y }}" y2="{{ tick.y }}" />
+                <text class="stars-y-label" x="{{ chart.left - 10 }}" y="{{ tick.y }}">{{ tick.value }}</text>
+{% endfor %}
+                <path class="pr-bars pr-tone-day" stroke="currentColor" stroke-width="{{ chart.step }}" d="{{ chart.day }}" />
+                <path class="pr-bars pr-tone-night" stroke="currentColor" stroke-width="{{ chart.step }}" d="{{ chart.night }}" />
+{% for month in chart.months %}
+                <text class="stars-x-label" x="{{ month.x }}" y="{{ chart.height - chart.bottom + 18 }}" text-anchor="start" data-i18n="month.{{ month.label }}">{{ month.label }}</text>
+{% endfor %}
+{% for year in chart.years %}
+                <text class="stars-x-label" x="{{ year.x }}" y="{{ chart.height - chart.bottom + 36 }}" text-anchor="start">{{ year.label }}</text>
+{% endfor %}
+                <line class="stars-crosshair" x1="0" x2="0" y1="{{ chart.plot_top_y }}" y2="{{ chart.plot_bottom_y }}" opacity="0" />
+                <circle class="stars-hover-dot" cx="0" cy="0" r="4" opacity="0" />
+              </svg>
+              </div></div>
+            </div>
+            <input class="stars-scrubber pr-scrubber" type="range" min="0" max="{{ timeline.all.days - 1 }}" value="{{ timeline.all.days - 1 }}" aria-label="Explore merged PRs by day" data-i18n-attr="aria-label:pr.timelineExplore" hidden />
+{% set last_total, last_night, last_upstream = timeline.series.total[-1], timeline.series.night[-1], timeline.series.upstream[-1] %}
+            <div class="stars-tooltip" aria-hidden="true">
+              <strong class="stars-tooltip-value">{{ last_total }}</strong>
+              <span class="stars-tooltip-date">{{ timeline.all.end }}</span>
+              <span class="pr-tooltip-split" data-i18n="pr.dayDetail" data-i18n-vars='{"day":"{{ last_total - last_night }}","night":"{{ last_night }}","up":"{{ last_upstream }}"}'>day {{ last_total - last_night }} · night {{ last_night }} · upstream {{ last_upstream }}</span>
+            </div>
+          </div>
+          <ul class="pr-legend">
+            <li class="pr-tone-day"><span data-i18n="pr.legendDay" data-i18n-vars='{"from":"{{ night.stop }}","to":"{{ night.start }}","n":"{{ timeline.all.day }}"}'>Day {{ night.stop }}–{{ night.start }}: {{ timeline.all.day }}</span></li>
+            <li class="pr-tone-night"><span data-i18n="pr.legendNight" data-i18n-vars='{"from":"{{ night.start }}","to":"{{ night.stop }}","n":"{{ timeline.all.night }}"}'>Night {{ night.start }}–{{ night.stop }}: {{ timeline.all.night }}</span></li>
+          </ul>
+          <p class="pr-note" data-i18n="pr.timelineFoot" data-i18n-vars='{"time":"{{ timeline.until }}"}'>Night is a fixed reporting interval in UTC+8, not a record of sleep. The last day ends at the snapshot, {{ timeline.until }}.</p>
+          <p class="visually-hidden" role="status"></p>
+          <details class="pr-hours-data">
+            <summary id="pr-months-title" data-i18n="pr.monthsTable">Merged PRs month by month</summary>
+            <div class="pr-table-wrap" role="region" aria-labelledby="pr-months-title" tabindex="0">
+            <table class="pr-table" aria-labelledby="pr-months-title">
+              <thead>
+                <tr>
+                  <th scope="col" data-i18n="pr.theadMonth">Month</th>
+                  <th scope="col" data-i18n="pr.tab">Merged PRs</th>
+                  <th scope="col" data-i18n="pr.theadNight">Night</th>
+                  <th scope="col" data-i18n="pr.scope.upstream">Upstream</th>
+                  <th scope="col" data-i18n="pr.theadQuiet">Days without merges</th>
+                </tr>
+              </thead>
+              <tbody>
+{% for month in timeline.months %}
+                <tr><th scope="row">{{ month.month }}</th><td>{{ month.merged }}</td><td>{{ month.night }}</td><td>{{ month.upstream }}</td><td>{{ month.quiet }}</td></tr>
+{% endfor %}
+                <tr class="is-total"><th scope="row" data-i18n="pr.period.all">All time</th><td>{{ timeline.all.merged }}</td><td>{{ timeline.all.night }}</td><td>{{ timeline.all.upstream }}</td><td>{{ timeline.all.quiet }}</td></tr>
+              </tbody>
+            </table>
+            </div>
+          </details>
+        </div>
+{% endif %}
         </div>
       </div>
     </section>

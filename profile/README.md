@@ -73,8 +73,9 @@ without changing tracked files.
 ## Pull-request dataset
 
 `data/pr-stats.json` is the public dataset behind the counter block in the
-Open Source section: merged and closed-without-merge PRs by period, the label
-triage and the hour histogram. The daily publish runs
+Open Source section (merged and closed-without-merge PRs by period, the label
+triage and the hour histogram) and the merged-PR timeline in the stars card.
+The daily publish runs
 `python3 profile/sync/refresh_public_registry.py`, using the existing discovery and collector.
 
 - The scope is fixed in code and public only: the portfolio cards (`projects`,
@@ -87,6 +88,11 @@ triage and the hour histogram. The daily publish runs
 - A PR is merged exactly when GitHub reports `merged_at`. A closed PR without
   it is kept apart and never counted as accepted. Every run rebuilds the whole
   file, so a repeated run cannot count a PR twice.
+- The timeline has one value per calendar day in Asia/Shanghai (UTC+8), from
+  the first merge to the snapshot day; a day without merges is a zero. Night is
+  the fixed interval 02:00–08:00 there, a reporting convention and not a record
+  of sleep. Repeated rows and rows outside the scope count nowhere, and the log
+  gets only their number.
 - Upstream merges are the committed registry, the same set as the hero
   counter. A merged PR the registry does not hold yet is reported on stderr
   and waits for the next discovery sweep.
