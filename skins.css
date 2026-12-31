@@ -923,6 +923,7 @@ html.skin-changing *::after {
   .project-surface .card,
   .case-study,
   .proof-all,
+  .pr-meter,
   .stack-panel {
     border: 1px solid var(--line);
     border-radius: var(--surface-radius);
@@ -1253,7 +1254,7 @@ html.skin-changing *::after {
   &[data-skin="vector"] .case-study {
     position: relative;
   }
-  &[data-skin="vector"] :is(.card, .case-study, .proof-all, .stack-panel) {
+  &[data-skin="vector"] :is(.card, .case-study, .proof-all, .pr-meter, .stack-panel) {
     border-color: var(--hair);
     background: color-mix(in srgb, var(--ink) 3%, var(--page));
   }
@@ -1359,7 +1360,7 @@ html.skin-changing *::after {
     background: var(--ink);
     color: var(--page);
   }
-  &[data-skin="raster"] .proof-all {
+  &[data-skin="raster"] :is(.proof-all, .pr-meter) {
     border-color: var(--ink);
     background: none;
   }

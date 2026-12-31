@@ -22,6 +22,33 @@ USER_AGENT = "axisrow-profile-sync"
 DEFAULT_ACCEPT = "application/vnd.github+json"
 
 
+class SyncRefused(RuntimeError, ValueError):
+    """A refusal raised by the sync itself, as opposed to a failure from GitHub.
+
+    The message is written in this package and safe by construction — no
+    repository, pull request or third-party text — so the log may quote it
+    (``describe``). Raise it whenever the sync refuses something, and put in
+    the message what the owner needs in order to act, never the name of what
+    was refused. It is a ``ValueError`` as well, so input validation that is
+    caught as ``ValueError`` keeps working.
+    """
+
+
+def describe(error: BaseException) -> str:
+    """What the log may say about an error.
+
+    A ``SyncRefused`` is quoted: its message is safe by construction and is
+    the only thing that tells the owner which refusal happened. Anything else
+    is named by type and, for HTTP, by status only — never its message:
+    GitHub's error text names repositories and pull requests, and the publish
+    log is public.
+    """
+    if isinstance(error, SyncRefused):
+        return str(error)
+    code = getattr(error, "code", None)
+    return f"{type(error).__name__} {code}" if type(code) is int else type(error).__name__
+
+
 def _headers(accept: str | None) -> dict[str, str]:
     headers = {"Accept": accept or DEFAULT_ACCEPT, "User-Agent": USER_AGENT}
     if token := os.environ.get("GH_TOKEN"):
@@ -69,3 +96,24 @@ def paged(path: str, accept: str | None = None) -> list[dict]:
         if len(batch) < 100:
             return rows
         page += 1
+
+
+def graphql(query: str, variables: dict | None = None) -> dict:
+    """POST one GraphQL query and return its ``data``; raise on any ``errors``.
+
+    GraphQL is how the PR dataset reads thousands of pull requests with only the
+    fields it keeps: the REST ``pulls`` pages carry the whole PR body and both
+    repositories, about a megabyte per hundred rows.
+    """
+    request = urllib.request.Request(
+        f"{BASE_URL}/graphql",
+        data=json.dumps({"query": query, "variables": variables or {}}).encode(),
+        headers={**_headers(None), "Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        payload = json.loads(response.read().decode())
+    if not isinstance(payload, dict) or payload.get("errors") or not isinstance(payload.get("data"), dict):
+        errors = payload.get("errors") if isinstance(payload, dict) else payload
+        raise RuntimeError(f"GraphQL request failed: {errors}")
+    return payload["data"]

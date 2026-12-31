@@ -1,3 +1,151 @@
+{% if pr_stats %}
+      <div class="pr-meter reveal">
+        <div class="pr-meter-head">
+          <p class="pr-eyebrow" data-i18n="pr.eyebrow">Verified pull-request counts</p>
+          <p class="pr-meta" data-i18n="pr.snapshot" data-i18n-vars='{"time":"{{ pr_stats.generated_time }}"}'>Snapshot taken at {{ pr_stats.generated_time }}, from the GitHub API; public repositories only</p>
+        </div>
+        <div class="pr-grid">
+          <section class="pr-panel" aria-labelledby="pr-counts-title">
+            <h3 class="pr-title" id="pr-counts-title" data-i18n="pr.countsTitle">Merged and closed pull requests</h3>
+            <p class="pr-total"><strong>{{ pr_stats.all.merged }}</strong><span data-i18n="pr.mergedTotal">merged pull requests, all time</span></p>
+            <p class="pr-split" data-i18n="pr.split" data-i18n-vars='{"own":"{{ pr_stats.own.merged }}","up":"{{ pr_stats.upstream.merged }}"}'>own repositories {{ pr_stats.own.merged }} · upstream {{ pr_stats.upstream.merged }}</p>
+            <dl class="pr-authors">
+              <div>
+                <dt data-i18n="pr.scope.own">Own repositories</dt>
+                <dd data-i18n="pr.byAccount" data-i18n-vars='{"handle":"{{ pr_stats.handle }}","mine":"{{ pr_stats.own.by_handle }}","others":"{{ pr_stats.own.by_others }}"}'>opened by the {{ pr_stats.handle }} account: {{ pr_stats.own.by_handle }} · by other accounts: {{ pr_stats.own.by_others }}</dd>
+              </div>
+              <div>
+                <dt data-i18n="pr.scope.upstream">Upstream</dt>
+                <dd data-i18n="pr.byAccount" data-i18n-vars='{"handle":"{{ pr_stats.handle }}","mine":"{{ pr_stats.upstream.by_handle }}","others":"{{ pr_stats.upstream.by_others }}"}'>opened by the {{ pr_stats.handle }} account: {{ pr_stats.upstream.by_handle }} · by other accounts: {{ pr_stats.upstream.by_others }}</dd>
+              </div>
+            </dl>
+{% if contributions_registry.hidden_count %}
+            <p class="pr-note" data-i18n="pr.unverified" data-i18n-vars='{"n":"{{ contributions_registry.hidden_count }}"}'>{{ contributions_registry.hidden_count }} registered upstream PRs are not shown or counted on this page: their repository is not public or GitHub no longer confirms the merge.</p>
+{% endif %}
+            <div class="pr-table-wrap" role="region" aria-labelledby="pr-table-counts" tabindex="0">
+            <table class="pr-table">
+              <caption class="visually-hidden" id="pr-table-counts" data-i18n="pr.tableCaption">Merged and closed pull requests by scope and period</caption>
+              <thead>
+                <tr>
+                  <th scope="col" data-i18n="pr.theadScope">Scope</th>
+{% for key in ("day", "week", "month", "all") %}
+                  <th scope="col" data-i18n="pr.period.{{ key }}">{{ pr_stats.text["period." + key] }}</th>
+{% endfor %}
+                </tr>
+              </thead>
+              <tbody>
+{% for row in pr_stats.period_rows %}
+                <tr{% if row.total %} class="is-total"{% endif %}><th scope="row" data-i18n="pr.row.{{ row.key }}">{{ pr_stats.text["row." + row.key] }}</th>{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}
+              </tbody>
+            </table>
+            </div>
+            <p class="pr-note" data-i18n="pr.definitions">Merged: GitHub records a merge time. Closed without merge: closed and never merged, not counted as accepted. Open pull requests are not counted. Every window runs back from the snapshot time.</p>
+          </section>
+          <section class="pr-panel" aria-labelledby="pr-hours-title">
+            <h3 class="pr-title" id="pr-hours-title" data-i18n="pr.hoursTitle">Merged PRs by hour</h3>
+            <p class="pr-lead" data-i18n="pr.lead">I do not just talk about agentic development. I work this way myself: agents can keep working on tasks while I sleep.</p>
+{% set chart = pr_stats.hours_chart %}
+{% if chart.bars %}
+            <div class="pr-chart" aria-hidden="true">
+              <p class="pr-chart-range">00:00–06:00</p>
+              <div class="pr-chart-plot">
+                <span class="pr-chart-band" style="width: {{ chart.night_share * 100 }}%"></span>
+{% for tick in chart.ticks %}
+                <span class="pr-chart-grid" style="top: {{ tick.top }}%"></span>
+                <span class="pr-chart-tick" style="top: {{ tick.top }}%">{{ tick.value }}</span>
+{% endfor %}
+                <div class="pr-chart-cols">
+{% for bar in chart.bars %}
+                  <div class="pr-chart-col{% if bar.night %} is-night{% endif %}" title="{{ bar.tip }}">{% if loop.index0 == pr_stats.hours.peak %}<span class="pr-chart-value" style="bottom: calc({{ bar.height }}% + 4px)">{{ bar.count }}</span>{% endif %}<span class="pr-chart-bar" style="height: {{ bar.height }}%"></span></div>
+{% endfor %}
+                </div>
+              </div>
+              <div class="pr-chart-x">
+{% for hour in range(24) %}<span>{{ "%02d" | format(hour) if hour % 3 == 0 }}</span>{% endfor %}
+              </div>
+            </div>
+            <p class="visually-hidden" data-i18n="pr.hoursDesc" data-i18n-vars='{"merged":"{{ pr_stats.all.merged }}","first":"{{ pr_stats.hours.first }}","last":"{{ pr_stats.hours.last }}","night":"{{ pr_stats.hours.night }}"}'>Histogram of {{ pr_stats.all.merged }} merged pull requests by local hour of the merge timestamp in Asia/Shanghai, {{ pr_stats.hours.first }} to {{ pr_stats.hours.last }}. {{ pr_stats.hours.night }} of them were merged between 00:00 and 06:00.</p>
+            <p class="pr-note" data-i18n="pr.hoursPeriod" data-i18n-vars='{"first":"{{ pr_stats.hours.first }}","last":"{{ pr_stats.hours.last }}","merged":"{{ pr_stats.all.merged }}"}'>Asia/Shanghai (UTC+8) · {{ pr_stats.hours.first }} – {{ pr_stats.hours.last }} · {{ pr_stats.all.merged }} merged PRs</p>
+            <p class="pr-night"><strong>{{ pr_stats.hours.night }}</strong> <span data-i18n="pr.nightOf" data-i18n-vars='{"merged":"{{ pr_stats.all.merged }}"}'>of {{ pr_stats.all.merged }} merged PRs fall between 00:00 and 06:00</span> · <span data-i18n="pr.nightNote">a fixed reporting interval, not a record of sleep</span></p>
+{% endif %}
+            <p class="pr-note" data-i18n="pr.disclaimer">The chart shows when GitHub recorded each public merge. A merge timestamp is not a measure of working hours or agent runtime, and not proof of sleep or round-the-clock activity.</p>
+{% if chart.bars %}
+            <details class="pr-hours-data">
+              <summary data-i18n="pr.hoursTable">Merged PRs hour by hour</summary>
+              <table class="pr-table">
+                <thead>
+                  <tr>
+                    <th scope="col" data-i18n="pr.theadHour">Hour, Asia/Shanghai</th>
+                    <th scope="col" data-i18n="pr.theadMerged">Merged PRs</th>
+                  </tr>
+                </thead>
+                <tbody>
+{% for hour in pr_stats.hours.rows %}
+                  <tr>
+                    <th scope="row">{{ hour.hour }}:00{% if hour.night %} <small class="pr-night-tag" data-i18n="pr.nightTag">night interval</small>{% endif %}</th>
+                    <td>{{ hour.count }}</td>
+                  </tr>
+{% endfor %}
+                </tbody>
+              </table>
+            </details>
+{% endif %}
+          </section>
+          <section class="pr-panel pr-panel-wide" aria-labelledby="pr-triage-title">
+            <h3 class="pr-title" id="pr-triage-title" data-i18n="pr.triageTitle">Merged PRs by official label</h3>
+            <div class="pr-table-wrap" role="region" aria-labelledby="pr-table-triage" tabindex="0">
+            <table class="pr-table">
+              <caption class="visually-hidden" id="pr-table-triage" data-i18n="pr.triageCaption">Merged pull requests by label category, scope and total</caption>
+              <thead>
+                <tr>
+                  <th scope="col" data-i18n="pr.theadCategory">Category</th>
+                  <th scope="col" data-i18n="pr.scope.own">Own repositories</th>
+                  <th scope="col" data-i18n="pr.scope.upstream">Upstream</th>
+                  <th scope="col" data-i18n="pr.theadAll">Total</th>
+                  <th scope="col" data-i18n="pr.theadLabels">Official labels behind the category</th>
+                </tr>
+              </thead>
+              <tbody>
+{% for row in pr_stats.triage_rows %}
+                <tr>
+                  <th scope="row" data-i18n="pr.cat.{{ row.key }}">{{ row.text }}</th>
+                  <td>{{ row.own }}</td>
+                  <td>{{ row.upstream }}</td>
+                  <td>{{ row.all }}</td>
+                  <td class="pr-labels">{% for name in row.labels %}<code>{{ name }}</code>{% endfor %}</td>
+                </tr>
+{% endfor %}
+                <tr class="is-total">
+                  <th scope="row" data-i18n="pr.row.totalMerged">{{ pr_stats.text["row.totalMerged"] }}</th>
+                  <td>{{ pr_stats.own.merged }}</td>
+                  <td>{{ pr_stats.upstream.merged }}</td>
+                  <td>{{ pr_stats.all.merged }}</td>
+                  <td></td>
+                </tr>
+              </tbody>
+            </table>
+            </div>
+            <p class="pr-note" data-i18n="pr.reasons" data-i18n-vars='{"label_not_applied":"{{ pr_stats.all.reasons.label_not_applied }}","no_matching_label":"{{ pr_stats.all.reasons.no_matching_label }}","conflict":"{{ pr_stats.all.reasons.conflict }}","insufficient_evidence":"{{ pr_stats.all.reasons.insufficient_evidence }}"}'>Undefined: no label applied {{ pr_stats.all.reasons.label_not_applied }} · repository has no matching label {{ pr_stats.all.reasons.no_matching_label }} · conflicting labels {{ pr_stats.all.reasons.conflict }} · not enough evidence {{ pr_stats.all.reasons.insufficient_evidence }}</p>
+            <p class="pr-note" data-i18n="pr.triageNote">Only official GitHub labels decide a category; nothing is inferred from titles. A regression needs a regression label.</p>
+          </section>
+        </div>
+        <p class="pr-meta pr-foot">
+          <span data-i18n="pr.scopeNote" data-i18n-vars='{"own":"{{ pr_stats.scope.own | length }}","up":"{{ pr_stats.scope.upstream | length }}"}'>Scope: {{ pr_stats.scope.own | length }} own repositories and {{ pr_stats.scope.upstream | length }} upstream repositories of the public portfolio; nothing else is counted.</span>
+          <span data-i18n="pr.verify">Check the same scope on GitHub. Its search index lags behind live data and files some merged PRs as unmerged, so its count can differ from this snapshot:</span>
+          <a href="{{ pr_stats.verify.own }}" target="_blank" rel="noopener" data-i18n="pr.scope.own">Own repositories</a> ·
+          <a href="{{ pr_stats.verify.upstream }}" target="_blank" rel="noopener" data-i18n="pr.scope.upstream">Upstream</a>
+        </p>
+      </div>
+{% else %}
+      <div class="pr-meter reveal">
+        <p class="pr-eyebrow" data-i18n="pr.eyebrow">Verified pull-request counts</p>
+        <p class="pr-note" data-i18n="pr.unknown">Pull-request counts are not available yet: the public dataset has not been collected. No number is shown until it can be verified.</p>
+{% if contributions_registry.hidden_count %}
+        <p class="pr-note" data-i18n="pr.unverified" data-i18n-vars='{"n":"{{ contributions_registry.hidden_count }}"}'>{{ contributions_registry.hidden_count }} registered upstream PRs are not shown or counted on this page: their repository is not public or GitHub no longer confirms the merge.</p>
+{% endif %}
+      </div>
+{% endif %}
       <details class="proof-all reveal">
         <summary data-i18n="opensource.allSummary" data-i18n-vars='{"count":"{{ stats.merged_upstream_prs }}"}'>All {{ stats.merged_upstream_prs }} merged pull requests</summary>
         <div class="proof-search">
@@ -26,6 +174,9 @@
 {% if c.featured %}
                 <small class="proof-all-role proof-all-featured" data-i18n="opensource.roleFeatured">Featured</small>
 {% endif %}
+{% if pr_stats %}{% set tag = pr_stats.triage.get(c.repo ~ "#" ~ c.pr_number) %}{% if tag %}
+                <small class="proof-all-tag"><span data-i18n="pr.cat.{{ tag.category }}">{{ pr_stats.text["cat." + tag.category] }}</span>{% if tag.label %} · <span>{{ tag.label }}</span>{% endif %}</small>
+{% endif %}{% endif %}
               </li>
 {% endfor %}
             </ul>

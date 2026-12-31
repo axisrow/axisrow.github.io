@@ -56,37 +56,44 @@ def installation_repositories() -> list[dict]:
         page += 1
 
 
-def owned_original_repositories(handle: str) -> list[dict]:
+def owned_original_repositories(handle: str, *, public_only: bool = False) -> list[dict]:
     """List repositories visible to this token, preferring App-installation scope."""
-    try:
-        repos = installation_repositories()
-    except urllib.error.HTTPError as error:
-        if error.code not in {401, 403, 404}:
-            raise
+    if public_only:
+        repos = paged(f"users/{urllib.parse.quote(handle)}/repos?type=owner")
+    else:
         try:
-            repos = paged("user/repos?affiliation=owner&visibility=all")
-        except urllib.error.HTTPError:
-            repos = paged(f"users/{urllib.parse.quote(handle)}/repos?type=owner")
+            repos = installation_repositories()
+        except urllib.error.HTTPError as error:
+            if error.code not in {401, 403, 404}:
+                raise
+            try:
+                repos = paged("user/repos?affiliation=owner&visibility=all")
+            except urllib.error.HTTPError:
+                repos = paged(f"users/{urllib.parse.quote(handle)}/repos?type=owner")
     return [
         repo for repo in repos
         if (
             repo.get("owner", {}).get("login", "").lower() == handle.lower()
+            and repo.get("private") is False
+            and repo.get("visibility") == "public"
             and not repo.get("fork")
             and int(repo.get("stargazers_count", 0)) > 0
         )
     ]
 
 
-def star_dates(repo: str, start: date) -> Counter[date]:
+def star_dates(repo: str, start: date, *, public: bool = False, strict: bool = False) -> Counter[date]:
     try:
         events = paged(f"repos/{repo}/stargazers", "application/vnd.github.star+json")
     except urllib.error.HTTPError as error:
         # Installation tokens can list a repository but still lack permission to
         # enumerate its stargazers. Existing history remains authoritative; a
         # skipped private repo must not make the daily site sync fail.
-        if error.code not in {403, 404}:
+        if strict or error.code not in {403, 404}:
             raise
-        print(f"  WARNING: {repo}: cannot enumerate stargazers ({error.code})", file=sys.stderr)
+        # The publish log is public: name the repository only when GitHub reports it as public.
+        label = repo if public else "a repository that is not public"
+        print(f"  WARNING: {label}: cannot enumerate stargazers ({error.code})", file=sys.stderr)
         return Counter()
     dates: Counter[date] = Counter()
     for event in events:
@@ -103,14 +110,20 @@ def dates_between(start: date, end: date) -> list[date]:
     return [start + timedelta(days=offset) for offset in range((end - start).days + 1)]
 
 
-def build_history(handle: str, start: date, target_initial_total: int, history: dict | None) -> dict:
-    repos = owned_original_repositories(handle)
+def build_history(handle: str, start: date, target_initial_total: int, history: dict | None, *, strict: bool = False) -> dict:
+    repos = owned_original_repositories(handle, public_only=True) if strict else owned_original_repositories(handle)
     events: Counter[date] = Counter()
     for repo in repos:
         full_name = str(repo["full_name"])
-        repo_events = star_dates(full_name, start)
+        public = repo.get("private") is False
+        if strict and not public:
+            raise RuntimeError("star inventory visibility unknown")
+        repo_events = star_dates(full_name, start, public=public, strict=True) if strict else star_dates(full_name, start, public=public)
         events.update(repo_events)
-        print(f"  {full_name}: {sum(repo_events.values())} events since {start}", file=sys.stderr)
+        # The publish log is public, and the token's inventory can list repositories
+        # that are not: name one only when GitHub reports it as public.
+        label = full_name if public else "a repository that is not public"
+        print(f"  {label}: {sum(repo_events.values())} events since {start}", file=sys.stderr)
 
     today = datetime.now(UTC).date()
     if history:

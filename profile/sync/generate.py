@@ -32,7 +32,7 @@ _ROOT = str(Path(__file__).resolve().parents[2])
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
-from profile.sync import github  # noqa: E402  (path bootstrap must precede this import)
+from profile.sync import github, pr_stats  # noqa: E402  (path bootstrap must precede this import)
 
 try:
     from jinja2 import Environment, FileSystemLoader
@@ -94,7 +94,7 @@ def chart_data(history: dict) -> dict:
     }
 
 
-def public_snapshot(handle: str, selected: list[str]) -> dict:
+def public_snapshot(handle: str, selected: list[str], *, strict: bool = False) -> dict:
     """Use one complete public inventory for the hero, cards and profile README."""
     repos = github.paged(f"users/{quote(handle, safe='')}/repos?type=owner")
     counts = {}
@@ -104,12 +104,14 @@ def public_snapshot(handle: str, selected: list[str]) -> dict:
             continue
         name, stars = repo["name"], repo["stargazers_count"]
         if type(stars) is not int or stars < 0 or type(repo["fork"]) is not bool:
-            raise ValueError(f"Invalid repository metadata for {name}")
+            raise github.SyncRefused("a public repository in the inventory has invalid metadata")
         counts[name] = stars
         if stars and not repo["fork"]:
             originals.add(name)
     if not counts:
-        raise ValueError("Empty public repository inventory")
+        raise github.SyncRefused("Empty public repository inventory")
+    if strict and not set(selected).issubset(counts):
+        raise github.SyncRefused("portfolio card disappeared from the public inventory")
     return {
         "stars_earned": sum(counts.values()),
         "starred_projects": len(originals),
@@ -117,18 +119,20 @@ def public_snapshot(handle: str, selected: list[str]) -> dict:
     }
 
 
-def refresh_snapshot(cfg: dict, handle: str) -> bool:
+def refresh_snapshot(cfg: dict, handle: str, *, strict: bool = False) -> bool:
     selected = [name for group in cfg["projects"].values() for name in group]
     try:
-        snapshot = public_snapshot(handle, selected)
+        snapshot = public_snapshot(handle, selected, strict=True) if strict else public_snapshot(handle, selected)
     except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError) as error:
-        print(f"WARNING: keeping previous public star snapshot ({error})", file=sys.stderr)
+        if strict:
+            raise
+        print(f"WARNING: keeping previous public star snapshot ({github.describe(error)})", file=sys.stderr)
         return False
     cfg["stats"].update(snapshot)
     return True
 
 
-def get_contribution_stars(repos: list[str]) -> dict[str, int]:
+def get_contribution_stars(repos: list[str], *, strict: bool = False) -> dict[str, int]:
     """Return live star counts for external repositories used in contributions.
 
     Failed requests are omitted so the site sync can retain the last committed
@@ -138,12 +142,17 @@ def get_contribution_stars(repos: list[str]) -> dict[str, int]:
     for repo in repos:
         try:
             data, _ = github.api_get(f"repos/{repo}")
+            if strict and (not isinstance(data, dict) or data.get("private") is not False):
+                raise github.SyncRefused("contribution repository public visibility changed")
             if not isinstance(data, dict) or not isinstance(data.get("stargazers_count"), int):
-                raise ValueError("missing integer stargazers_count")
+                raise github.SyncRefused("missing integer stargazers_count")
             stars[repo] = int(data["stargazers_count"])
             print(f"  {repo}: {stars[repo]}★", file=sys.stderr)
         except Exception as e:
-            print(f"  WARNING: {repo}: could not fetch stars ({e})", file=sys.stderr)
+            if strict:
+                raise
+            print(f"  WARNING: could not fetch stars for a contribution repository ({github.describe(e)})",
+                  file=sys.stderr)
     return stars
 
 
@@ -166,32 +175,66 @@ def write_output(path: Path, content: str) -> Path:
     return path
 
 
-def contributions_registry(cfg: dict) -> dict:
-    """Validate the contributions registry and derive its aggregates.
+def confirmed_entries(pr_stats: dict | None) -> set[tuple[str, int]]:
+    """Registry keys GitHub confirmed as merged in a public repository.
+
+    ``pr_stats.py`` writes a dataset row only for an entry that passed its
+    public-repository check and that GitHub still reports as merged, so the
+    confirmed set is derived from the committed dataset and needs no request.
+    Without a dataset nothing is confirmed.
+    """
+    return {(repo, int(number)) for repo, number in
+            (key.rsplit("#", 1) for key in (pr_stats or {}).get("confirmed", []))}
+
+
+def contributions_registry(cfg: dict, confirmed: set[tuple[str, int]] | None = None) -> dict:
+    """Validate the contributions registry and derive its public aggregates.
 
     The registry in projects.json is the single source of truth for merged
     upstream PRs: every entry carries a unique ``repo + pr_number`` key, a
     confirmed ``merged`` flag with its ``merged_at`` date and the
-    contributor's ``role``. The counter is
-    derived from the same set the site renders, so they can never disagree.
-    Raises on duplicate keys instead of silently double counting.
+    contributor's ``role``. The counter is derived from the same set the site
+    renders, so they can never disagree. Raises on duplicate keys instead of
+    silently double counting.
+
+    Only an entry in ``confirmed`` is rendered: name, number and title of every
+    other entry stay in the registry file and reach the page as a count alone.
+    The entry may have been real when it was added, but the site is public and
+    GitHub no longer confirms it in a public repository.
 
     Deliberately offline: merge status is verified data committed to the
-    registry, not re-fetched here, so a transient GitHub API failure can
-    never replace the confirmed list/counter with zero or a partial result.
+    registry and the dataset, not re-fetched here, so a transient GitHub API
+    failure can never replace the confirmed list/counter with a partial result.
     """
     contributions = cfg["contributions"]
     seen: set[tuple[str, int]] = set()
-    for entry in contributions:
+    for position, entry in enumerate(contributions):
         key = (str(entry["repo"]), int(entry["pr_number"]))
+        # An invalid registry is rejected, but never by naming the entry: it
+        # may be one GitHub does not confirm in a public repository.
         if key in seen:
-            raise ValueError(f"duplicate contribution key: {key[0]}#{key[1]}")
+            raise github.SyncRefused(f"duplicate contribution key: registry entry {position}")
         seen.add(key)
         if entry.get("merged") and entry.get("role") not in ("author", "coauthor"):
-            raise ValueError(f"{key[0]}#{key[1]}: unknown role {entry.get('role')!r}")
+            raise github.SyncRefused(f"registry entry {position}: unknown role")
         if entry.get("merged") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(entry.get("merged_at"))):
-            raise ValueError(f"{key[0]}#{key[1]}: missing or malformed merged_at {entry.get('merged_at')!r}")
-    merged = [entry for entry in contributions if entry.get("merged")]
+            raise github.SyncRefused(f"registry entry {position}: missing or malformed merged_at")
+    # The discovery gate calls this with no dataset at all: nothing is confirmed
+    # there, which is not a finding about the registry.
+    with_dataset = confirmed is not None or cfg.get("pr_stats") is not None
+    if confirmed is None:
+        confirmed = confirmed_entries(cfg.get("pr_stats"))
+
+    def is_confirmed(entry: dict) -> bool:
+        return (str(entry["repo"]), int(entry["pr_number"])) in confirmed
+
+    registered = [entry for entry in contributions if entry.get("merged")]
+    merged = [entry for entry in registered if is_confirmed(entry)]
+    hidden_featured = sum(1 for entry in registered if entry.get("featured") and not is_confirmed(entry))
+    if hidden_featured and with_dataset:
+        # A proof row is hand-maintained markup outside the generated block.
+        print(f"  WARNING: {hidden_featured} featured proof rows point at entries GitHub does not"
+              " confirm in a public repository; remove them by hand", file=sys.stderr)
     # The registry reads as a changelog: newest merge first.
     merged.sort(key=lambda entry: entry["merged_at"], reverse=True)
     featured = [entry for entry in merged if entry.get("featured")]
@@ -203,39 +246,72 @@ def contributions_registry(cfg: dict) -> dict:
         "merged": merged,
         "featured": featured,
         "merged_count": len(merged),
+        "hidden_count": len(registered) - len(merged),
     }
 
 
-def load_history() -> dict | None:
+def load_history(profile_dir: Path | None = None) -> dict | None:
     """The historical series and current public counters have different scopes."""
-    path = ROOT.parent / "data" / "stars-history.json"
+    path = (profile_dir or ROOT.parent) / "data" / "stars-history.json"
     if not path.exists():
         return None
     history = json.loads(path.read_text())
     return {**history, "chart": chart_data(history)}
 
 
-def main() -> int:
+def load_pr_stats(profile_dir: Path | None = None) -> dict | None:
+    """The public PR dataset behind the counter block (profile/data/pr-stats.json).
+
+    Deliberately offline, like the star history: the committed snapshot is what
+    the page shows, under its own date. None — rendered as unknown — when the
+    dataset was never collected or cannot be read; never a guessed zero.
+    """
+    path = (profile_dir or ROOT.parent) / "data" / "pr-stats.json"
+    if not path.exists():
+        return None
+    try:
+        return pr_stats.summarize(json.loads(path.read_text()))
+    except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
+        print(f"WARNING: PR dataset unreadable ({github.describe(error)}): the counter shows unknown", file=sys.stderr)
+        return None
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        return _main(argv)
+    except Exception as error:  # the publish log is public: no traceback, no identifier
+        print(f"ERROR: profile sync failed ({github.describe(error)})", file=sys.stderr)
+        return 1
+
+
+def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
+    parser.add_argument("--profile-dir", type=Path, default=ROOT.parent)
+    parser.add_argument("--strict-refresh", action="store_true")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--update-snapshot", action="store_true", help="Save current public counts for offline builds")
     mode.add_argument("--offline", action="store_true", help="Use the last successful sync without contacting GitHub")
-    args = parser.parse_args()
-    profile = ROOT.parent / "projects.json"
+    args = parser.parse_args(argv)
+    profile = args.profile_dir / "projects.json"
     cfg = json.loads(profile.read_text())
     handle = os.environ.get("HANDLE") or str(cfg["handle"])
 
     if args.update_snapshot and handle != cfg["handle"]:
         parser.error("Cannot persist statistics for a different handle")
     if not args.offline:
-        refreshed = refresh_snapshot(cfg, handle)
+        refreshed = refresh_snapshot(cfg, handle, strict=args.strict_refresh) if args.strict_refresh else refresh_snapshot(cfg, handle)
         if refreshed and args.update_snapshot:
             profile.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n")
 
     cfg["cases_by_project"] = {c["project"]: c for c in cfg.get("cases", [])}
 
-    # Counter first: it must come from the same verified registry the site
+    # Counter, period table, label triage and hour histogram: one view of the
+    # same committed dataset, so none of them can disagree with another. It
+    # also says which registry entries GitHub confirms in a public repository.
+    cfg["pr_stats"] = load_pr_stats(args.profile_dir)
+
+    # Counter first: it must come from the same confirmed registry the site
     # and README render, never from a hand-maintained number in projects.json.
     registry = contributions_registry(cfg)
     cfg["stats"] = dict(cfg["stats"], merged_upstream_prs=registry["merged_count"])
@@ -244,9 +320,9 @@ def main() -> int:
     cfg["stars"] = cfg["stats"]["project_stars"]
     contribution_repos = [str(c["repo"]) for c in registry["featured"]]
     if not args.offline:
-        cfg["stats"]["contribution_stars"] = get_contribution_stars(contribution_repos)
+        cfg["stats"]["contribution_stars"] = get_contribution_stars(contribution_repos, strict=True) if args.strict_refresh else get_contribution_stars(contribution_repos)
 
-    history = load_history()
+    history = load_history(args.profile_dir)
     if history is not None:
         cfg["star_history"] = history
 

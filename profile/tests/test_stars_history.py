@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import contextlib
+import io
 from collections import Counter
 from copy import deepcopy
 from datetime import UTC, date, datetime
 import unittest
+import urllib.error
 from unittest import mock
 
 from profile.sync import stars_history
@@ -76,6 +79,33 @@ class StarHistoryTests(unittest.TestCase):
         self.history["entries"].append({"date": "2026-10-23", "gained": 1, "total": 101})
         result = self.build({}, self.history, day=22)
         self.assertEqual(result["entries"], self.history["entries"])
+
+    def test_a_repository_that_is_not_public_is_not_named_in_the_log(self):
+        # The token's inventory can list private repositories; the log is public.
+        repos = [{"full_name": "axisrow/not-public", "private": True},
+                 {"full_name": "axisrow/open", "private": False}]
+        log = io.StringIO()
+        with (mock.patch.object(stars_history, "owned_original_repositories", return_value=repos),
+              mock.patch.object(stars_history, "star_dates", return_value=Counter({})),
+              contextlib.redirect_stderr(log)):
+            stars_history.build_history("axisrow", self.start, 100, self.history)
+        self.assertNotIn("axisrow/not-public", log.getvalue())
+        self.assertIn("a repository that is not public: 0 events", log.getvalue())
+        self.assertIn("axisrow/open: 0 events", log.getvalue())
+
+    def test_a_feed_the_token_cannot_read_is_skipped_without_naming_a_non_public_repository(self):
+        # 403/404 is the path for a repository the installation token can list
+        # but not read; the log still may not name it unless GitHub says it is public.
+        refused = urllib.error.HTTPError("https://api.github.com/repos/axisrow/not-public/stargazers", 403,
+                                         "Forbidden", None, None)
+        for public in (False, True):
+            with self.subTest(public=public):
+                log = io.StringIO()
+                with (mock.patch.object(stars_history.github, "paged", side_effect=refused),
+                      contextlib.redirect_stderr(log)):
+                    self.assertEqual(stars_history.star_dates("axisrow/not-public", self.start, public=public), Counter())
+                self.assertIn("cannot enumerate stargazers (403)", log.getvalue())
+                self.assertEqual("axisrow/not-public" in log.getvalue(), public)
 
 
 if __name__ == "__main__":
