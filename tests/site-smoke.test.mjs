@@ -1411,6 +1411,7 @@ async function runLoader({
   manifest,
   responseOk = true,
   bundleError = false,
+  bundleHang = false,
   missingApi = false,
   reducedMotion = false,
   fileProtocol = false,
@@ -1450,6 +1451,7 @@ async function runLoader({
               element.onerror();
               return;
             }
+            if (bundleHang) return;
             if (!missingApi) {
               sandbox.Demoscene = {
                 metaballs() {},
@@ -1502,7 +1504,7 @@ async function runLoader({
     requestAnimationFrame(callback) { callback(0); return 1; },
     addEventListener(type, handler) { windowEvents[type] = handler; },
     removeEventListener() {},
-    setTimeout,
+    setTimeout: (callback, delay, ...args) => setTimeout(callback, delay === 4000 ? 1 : delay, ...args),
     clearTimeout
   };
   sandbox.window = sandbox;
@@ -1977,6 +1979,15 @@ test('manifest loader falls back when the bundle fails', async () => {
   assert.equal(result.root.classList.contains('demoscene-fallback'), true);
   assert.equal(result.appendedScripts.length, 1);
   assert.match(result.warnings.join('\n'), /bundle failed to load/i);
+});
+
+test('manifest loader falls back when the bundle times out', async () => {
+  const result = await runLoader({
+    manifest: { version: 'abc123', apiVersion: 3, bundle: 'demoscene.js' },
+    bundleHang: true
+  });
+  assert.equal(result.root.classList.contains('demoscene-fallback'), true);
+  assert.match(result.warnings.join('\n'), /bundle timed out/i);
 });
 
 test('manifest loader falls back when the loaded bundle lacks API v3 effects', async () => {

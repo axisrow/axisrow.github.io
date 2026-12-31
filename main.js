@@ -786,13 +786,34 @@
     return new URL(configured.replace(/\/?$/, "/"), window.location.href);
   }
 
-  function loadScript(url) {
+  function loadScript(url, signal) {
     return new Promise(function (resolve, reject) {
       var script = document.createElement("script");
+      function cleanup() {
+        signal.removeEventListener("abort", onAbort);
+        script.onload = null;
+        script.onerror = null;
+      }
+      function onAbort() {
+        cleanup();
+        if (script.parentNode) script.parentNode.removeChild(script);
+        reject(new Error("Demoscene bundle timed out."));
+      }
       script.src = url;
       script.async = true;
-      script.onload = resolve;
-      script.onerror = function () { reject(new Error("Demoscene bundle failed to load.")); };
+      script.onload = function () {
+        cleanup();
+        resolve();
+      };
+      script.onerror = function () {
+        cleanup();
+        reject(new Error("Demoscene bundle failed to load."));
+      };
+      signal.addEventListener("abort", onAbort, { once: true });
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
       document.head.appendChild(script);
     });
   }
@@ -823,7 +844,7 @@
         bundle = new URL(manifest.bundle, base);
         bundle.searchParams.set("v", manifest.version);
       }
-      await loadScript(bundle.href);
+      await loadScript(bundle.href, controller.signal);
       // Deliberately only the three original accents, not all seven. The four
       // section effects are inherently optional: mountEffects() already skips a
       // definition whose factory is missing, so a partial bundle costs those
