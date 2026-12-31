@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -100,10 +101,15 @@ async function loadVendoredBundle() {
   assert.ok(typeof manifest.version === 'string' && manifest.version.length > 0,
     'vendored manifest must provide the cache-busting version used by main.js');
   assert.equal(manifest.bundle, 'demoscene.js', 'vendored manifest must select the bundle served by the site');
-  const bundleSource = await source('assets/demoscene/demoscene.js');
+  // node:vm is not a security boundary. Update this pin only after reviewing
+  // a vendored bundle change, and execute the same bytes we verified.
+  const bundle = await readFile(new URL('assets/demoscene/demoscene.js', root));
+  assert.equal(createHash('sha256').update(bundle).digest('hex'),
+    '34842413ca7df5b2b879c89d224a2bb8c9e62ad62c4094c2794939bf849fa3eb',
+    'vendored Demoscene bundle SHA-256 mismatch');
 
   const sandbox = makeSandbox();
-  vm.runInContext(bundleSource, sandbox, { filename: 'assets/demoscene/demoscene.js' });
+  vm.runInContext(bundle.toString('utf8'), sandbox, { filename: 'assets/demoscene/demoscene.js' });
   assert.ok(sandbox.Demoscene, 'vendored bundle must expose globalThis.Demoscene');
   for (const name of EFFECTS) {
     assert.equal(typeof sandbox.Demoscene[name], 'function', `Demoscene.${name} must be a factory`);
