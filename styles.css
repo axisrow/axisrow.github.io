@@ -3666,6 +3666,12 @@ html:not(.js) :is(.menu-toggle, .theme-select-label, .fx-toggle, .project-filter
   stroke: var(--accent);
 }
 
+/* Include zero-count night hours as a subtle band, not a fabricated bar. */
+.pr-hour-night-band {
+  fill: var(--accent);
+  opacity: 0.1;
+}
+
 .pr-average {
   fill: none;
   stroke: var(--ink);

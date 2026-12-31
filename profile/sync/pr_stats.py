@@ -253,6 +253,32 @@ def daily_history(merged: list[dict], zone: timezone | ZoneInfo, until: datetime
     }
 
 
+def hourly_history(merged: list[dict], zone: timezone | ZoneInfo, until: datetime) -> dict:
+    """The 48 local hour buckets ending at the observed snapshot's current hour.
+
+    Never extend to browser time: a stale snapshot cannot assert zero later merges.
+    The final bucket is observed only to `until`, not a complete hour.
+    """
+    as_of = until.astimezone(zone)
+    last = as_of.replace(minute=0, second=0, microsecond=0)
+    first = last - timedelta(hours=47)
+    buckets = [{"hour": (first + timedelta(hours=i)).strftime("%Y-%m-%d %H:00"),
+                "total": 0, "night": is_night((first + timedelta(hours=i)).hour), "upstream": 0}
+               for i in range(48)]
+    for row in merged:
+        event = row["when"].astimezone(zone)
+        if first <= event <= as_of:
+            index = int((event - first).total_seconds() // 3600)
+            buckets[index]["total"] += 1
+            buckets[index]["upstream"] += row["scope"] == "upstream"
+    return {"first": first.strftime("%Y-%m-%dT%H:00:00"),
+            "as_of": as_of.strftime("%Y-%m-%d %H:%M:%S"),
+            "totals": [b["total"] for b in buckets],
+            "nights": [b["total"] if b["night"] else 0 for b in buckets],
+            "upstream": [b["upstream"] for b in buckets],
+            "buckets": buckets}
+
+
 def search_url(query: str) -> str:
     return f"https://github.com/search?{urllib.parse.urlencode({'q': query, 'type': 'pullrequests'})}"
 
@@ -325,6 +351,7 @@ def summarize(snapshot: dict) -> dict:
                         for cat in CATEGORIES],
         "hours": hour_histogram(merged_rows, zone),
         "history": daily_history(merged_rows, zone, now),
+        "hourly": hourly_history(merged_rows, zone, now),
         "triage": {f"{row['repo']}#{row['number']}": row["triage"] for row in rows if row["merged"]},
         # Registry keys (repo#number) GitHub confirmed as merged in a public
         # repository: a row exists only for an entry that passed that check.

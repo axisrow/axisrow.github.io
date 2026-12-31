@@ -312,6 +312,39 @@ class DailyHistoryTests(unittest.TestCase):
             self.assertNotIn(name, text)
 
 
+class HourlyHistoryTests(unittest.TestCase):
+    def test_exact_48_observed_hours_across_new_year_and_night_boundaries(self):
+        rows = [
+            ("own", 1, "2026-12-30T09:00:00Z", True, "axisrow", []),  # before first hour
+            ("own", 2, "2026-12-31T17:59:59Z", True, "axisrow", []),
+            ("own", 3, "2026-12-31T18:00:00Z", True, "axisrow", []),
+            ("upstream", 4, "2026-12-31T23:59:59Z", True, "axisrow", []),
+            ("own", 5, "2027-01-01T00:00:00Z", True, "axisrow", []),
+            ("own", 6, "2027-01-01T09:15:00Z", True, "axisrow", []),
+            ("own", 7, "2027-01-01T09:16:00Z", True, "axisrow", []),  # after snapshot
+            ("own", 8, "2027-01-01T09:10:00Z", False, "axisrow", []),
+        ]
+        rows.append(rows[2])  # replay duplicates cannot raise the chart count
+        view = summarize(dataset(rows, generated_at="2027-01-01T09:15:00Z"))["hourly"]
+        self.assertEqual(len(view["buckets"]), 48)
+        self.assertEqual((view["first"], view["as_of"]), ("2026-12-30T18:00:00", "2027-01-01 17:15:00"))
+        self.assertEqual((sum(view["totals"]), sum(view["nights"]), sum(view["upstream"])), (5, 2, 1))
+        self.assertEqual(view["totals"][-1], 1)
+        self.assertEqual(sum(b["night"] for b in view["buckets"]), 12)
+        self.assertEqual([b["hour"] for b in view["buckets"] if b["total"]],
+                         ["2027-01-01 01:00", "2027-01-01 02:00", "2027-01-01 07:00", "2027-01-01 08:00", "2027-01-01 17:00"])
+        self.assertTrue(any(b["night"] and b["total"] == 0 for b in view["buckets"]))
+        self.assertNotIn("2027-01-01 18:00", [b["hour"] for b in view["buckets"]])
+
+    def test_empty_hours_are_explicit_and_never_advanced_to_wall_clock(self):
+        view = summarize(dataset([], generated_at="2026-01-02T00:00:00Z"))["hourly"]
+        self.assertEqual(view["totals"], [0] * 48)
+        self.assertEqual(view["buckets"][-1]["hour"], "2026-01-02 08:00")
+        self.assertEqual(view["as_of"], "2026-01-02 08:00:00")
+        for name in ("acme", "alpha", "axisrow"):
+            self.assertNotIn(name, json.dumps(view))
+
+
 class CategorizeTests(unittest.TestCase):
     def test_official_labels_decide(self):
         typed = ["bug", "enhancement", "documentation"]

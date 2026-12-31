@@ -565,7 +565,7 @@ test('the merged-PR timeline ships every day of the public history from the comm
 });
 
 // Just enough DOM to run the timeline and its tabs.
-function historySandbox(totals, nights, viewWidth = 300) {
+function historySandbox(totals, nights, viewWidth = 300, hourly = null) {
   const all = [];
   class El {
     constructor(tag, attrs = {}) {
@@ -598,14 +598,16 @@ function historySandbox(totals, nights, viewWidth = 300) {
   const panel = new El('div', { id: 'pr-history' });
   const starsPanel = new El('div', { id: 'star-history' });
   const svg = parts['.pr-history-svg'] = new El('svg', {
-    'data-first': '2025-12-20', 'data-totals': totals.join(' '), 'data-nights': nights.join(' '), 'data-upstream': totals.map(() => 0).join(' ')
+    'data-first': '2025-12-20', 'data-totals': totals.join(' '), 'data-nights': nights.join(' '), 'data-upstream': totals.map(() => 0).join(' '),
+    ...(hourly ? { 'data-hourly-first': hourly.first, 'data-hourly-as-of': hourly.asOf, 'data-hourly-totals': hourly.totals.join(' '),
+      'data-hourly-nights': hourly.nights.join(' '), 'data-hourly-upstream': hourly.upstream.join(' ') } : {})
   });
   for (const selector of ['.pr-history-plot', '.pr-history-scroll', '.pr-history-layers', '.stars-crosshair', '.stars-tooltip', '.stars-scrubber',
     '.pr-window-status', '.pr-history-controls', '.pr-window', '.stars-tooltip-value', '.stars-tooltip-date', '.pr-history-detail',
     '[data-zoom="in"]', '[data-zoom="out"]', ...['period', 'merged', 'day', 'night', 'average', 'change'].map((n) => `[data-window="${n}"]`)]) {
     parts[selector] = new El(selector);
   }
-  const ranges = ['30', '90', '365', 'all'].map((range) => Object.assign(new El('button'), { dataset: { range } }));
+  const ranges = ['30', '90', '365', 'all', ...(hourly ? ['48h'] : [])].map((range) => Object.assign(new El('button'), { dataset: { range } }));
   const tabs = ['star-history', 'pr-history'].map((id) => new El('button', { id: 'tab-' + id, 'aria-controls': id }));
   const tablist = new El('div');
   tablist.hidden = true;
@@ -699,6 +701,50 @@ test('the merged-PR timeline zooms, pans and recounts the visible period', async
   scroller.offset = 0;
   scroller.fire('scroll');
   assert.equal(shown().period, '2026-06-08 – 2026-07-07');
+});
+
+test('48-hour PR timeline counts the exact snapshot and switches back to daily and stars', async () => {
+  const html = await source('index.html');
+  const dataset = JSON.parse(await source('profile/data/pr-stats.json'));
+  const snapshot = Date.parse(dataset.generated_at) + 8 * 3600000;
+  const last = Math.floor(snapshot / 3600000) * 3600000;
+  const first = last - 47 * 3600000;
+  const expected = Array.from({ length: 48 }, () => [0, 0, 0]);
+  const seen = new Set();
+  for (const [scope, repo, number, , at, state] of dataset.pulls) {
+    if (state !== 'm' || seen.has(repo + '#' + number)) continue;
+    seen.add(repo + '#' + number);
+    const time = Date.parse(at) + 8 * 3600000;
+    if (time < first || time > snapshot) continue;
+    const bucket = Math.floor((time - first) / 3600000), hour = new Date(time).getUTCHours();
+    expected[bucket][0]++; if (hour >= 2 && hour < 8) expected[bucket][1]++; expected[bucket][2] += scope;
+  }
+  const raw = name => new RegExp(`data-hourly-${name}="([0-9 ]+)"`).exec(html)[1].split(' ').map(Number);
+  assert.deepEqual(raw('totals'), expected.map(x => x[0]));
+  assert.deepEqual(raw('nights'), expected.map(x => x[1]));
+  assert.deepEqual(raw('upstream'), expected.map(x => x[2]));
+  assert.match(html, /later hours are not covered/);
+  const hourly = { first: '2026-12-30T18:00:00', asOf: '2027-01-01 17:15:00',
+    totals: Array(48).fill(0), nights: Array(48).fill(0), upstream: Array(48).fill(0) };
+  hourly.totals[32] = 4; hourly.nights[32] = 4; hourly.upstream[32] = 1;
+  hourly.totals[47] = 1;
+  const page = await runHistory(Array(200).fill(1), Array(200).fill(0), 300, hourly);
+  page.link.fire('click');
+  page.ranges[4].fire('click');
+  assert.equal(page.shown().period, '2026-12-30 18:00 – 2027-01-01 17:00');
+  assert.equal(page.shown().merged, '5');
+  assert.equal(page.shown().night, '4 · 80%');
+  assert.equal(page.parts['.pr-history-layers'].children.filter(el => el.attrs.class === 'pr-hour-night-band').length, 12);
+  const scrubber = page.parts['.stars-scrubber']; scrubber.value = '32'; scrubber.fire('input');
+  assert.match(scrubber.getAttribute('aria-valuetext'), /2027-01-01 02:00 Shanghai: 4 merged PRs, Night, 1 upstream/);
+  page.parts['.pr-history-scroll'].fire('pointerdown', {pointerType:'touch',clientX: 299});
+  assert.equal(page.parts['.stars-tooltip-date'].textContent, '2027-01-01 17:00');
+  page.parts['[data-zoom="in"]'].fire('click');
+  assert.equal(page.ranges[4].getAttribute('aria-pressed'),'true');
+  page.ranges[0].fire('click');
+  assert.equal(page.shown().merged,'30');
+  assert.equal(page.ranges[0].getAttribute('aria-pressed'),'true');
+  page.tabs[0].fire('click'); assert.equal(page.starsPanel.hidden,false);
 });
 
 test('the history tabs follow the tab pattern and open from a link', async () => {
