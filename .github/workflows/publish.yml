@@ -85,52 +85,12 @@ jobs:
           echo "::add-mask::$token"
           echo "token=$token" >> "$GITHUB_OUTPUT"
 
-      - name: Update daily star history
+      # Verify the registry, dataset, generated outputs and static allowlist
+      # before replacing the tracked public files. No raw registry backup.
+      - name: Refresh verified public portfolio
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
-        run: python3 profile/sync/stars_history.py
-
-      # discover_contributions.py may append newly merged upstream PRs to the
-      # registry in projects.json. It must run BEFORE the render: the committed
-      # index.html is re-spliced from the file below, and test_registry pins the
-      # committed block against a render of the committed data. The script
-      # degrades to the committed registry (stderr warning, exit 0) when the
-      # search API fails, so a GitHub outage cannot fail the daily publish.
-      - name: Discover newly merged upstream PRs
-        env:
-          GH_TOKEN: ${{ steps.token.outputs.token }}
-        run: python3 profile/sync/discover_contributions.py
-
-      # The PR counter block reads profile/data/pr-stats.json. One collector
-      # rebuilds the whole dataset from public repositories only, so a repeated
-      # run can never count a PR twice. It runs AFTER discovery: upstream merges
-      # count through the registry. On any API failure it keeps the committed
-      # snapshot (stderr warning, exit 0) and the page keeps the last verified
-      # numbers under their own date.
-      - name: Refresh the public PR dataset
-        env:
-          GH_TOKEN: ${{ steps.token.outputs.token }}
-        run: python3 profile/sync/pr_stats.py
-
-      - name: Generate profile fragments
-        env:
-          GH_TOKEN: ${{ steps.token.outputs.token }}
-        run: python3 profile/sync/generate.py --update-snapshot
-
-      # stars_history.py may have extended the history (a new day or new star
-      # events since the last run) and discover_contributions.py may have
-      # appended newly merged PRs to the registry, so re-splice the committed
-      # index.html from the fresh render BEFORE testing: test_site_sync and
-      # test_registry pin the committed blocks against renders of the committed
-      # data, and the node smoke tests pin the same markup. pr_stats.py may
-      # have refreshed the PR dataset behind the counter block.
-      - name: Splice fresh fragments into index.html
-        run: |
-          python3 profile/sync/apply_site_fragments.py index.html \
-            --projects .build/profile/site/projects.html \
-            --stars .build/profile/site/stars.html \
-            --contributions .build/profile/site/contributions.html \
-            --stats .build/profile/site/stats.json
+        run: python3 profile/sync/refresh_public_registry.py
 
       - name: Test and build
         run: |

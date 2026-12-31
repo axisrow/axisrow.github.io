@@ -94,7 +94,7 @@ def chart_data(history: dict) -> dict:
     }
 
 
-def public_snapshot(handle: str, selected: list[str]) -> dict:
+def public_snapshot(handle: str, selected: list[str], *, strict: bool = False) -> dict:
     """Use one complete public inventory for the hero, cards and profile README."""
     repos = github.paged(f"users/{quote(handle, safe='')}/repos?type=owner")
     counts = {}
@@ -110,6 +110,8 @@ def public_snapshot(handle: str, selected: list[str]) -> dict:
             originals.add(name)
     if not counts:
         raise github.SyncRefused("Empty public repository inventory")
+    if strict and not set(selected).issubset(counts):
+        raise github.SyncRefused("portfolio card disappeared from the public inventory")
     return {
         "stars_earned": sum(counts.values()),
         "starred_projects": len(originals),
@@ -117,18 +119,20 @@ def public_snapshot(handle: str, selected: list[str]) -> dict:
     }
 
 
-def refresh_snapshot(cfg: dict, handle: str) -> bool:
+def refresh_snapshot(cfg: dict, handle: str, *, strict: bool = False) -> bool:
     selected = [name for group in cfg["projects"].values() for name in group]
     try:
-        snapshot = public_snapshot(handle, selected)
+        snapshot = public_snapshot(handle, selected, strict=True) if strict else public_snapshot(handle, selected)
     except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError) as error:
+        if strict:
+            raise
         print(f"WARNING: keeping previous public star snapshot ({github.describe(error)})", file=sys.stderr)
         return False
     cfg["stats"].update(snapshot)
     return True
 
 
-def get_contribution_stars(repos: list[str]) -> dict[str, int]:
+def get_contribution_stars(repos: list[str], *, strict: bool = False) -> dict[str, int]:
     """Return live star counts for external repositories used in contributions.
 
     Failed requests are omitted so the site sync can retain the last committed
@@ -138,11 +142,15 @@ def get_contribution_stars(repos: list[str]) -> dict[str, int]:
     for repo in repos:
         try:
             data, _ = github.api_get(f"repos/{repo}")
+            if strict and (not isinstance(data, dict) or data.get("private") is not False):
+                raise github.SyncRefused("contribution repository public visibility changed")
             if not isinstance(data, dict) or not isinstance(data.get("stargazers_count"), int):
                 raise github.SyncRefused("missing integer stargazers_count")
             stars[repo] = int(data["stargazers_count"])
             print(f"  {repo}: {stars[repo]}★", file=sys.stderr)
         except Exception as e:
+            if strict:
+                raise
             print(f"  WARNING: could not fetch stars for a contribution repository ({github.describe(e)})",
                   file=sys.stderr)
     return stars
@@ -242,23 +250,23 @@ def contributions_registry(cfg: dict, confirmed: set[tuple[str, int]] | None = N
     }
 
 
-def load_history() -> dict | None:
+def load_history(profile_dir: Path | None = None) -> dict | None:
     """The historical series and current public counters have different scopes."""
-    path = ROOT.parent / "data" / "stars-history.json"
+    path = (profile_dir or ROOT.parent) / "data" / "stars-history.json"
     if not path.exists():
         return None
     history = json.loads(path.read_text())
     return {**history, "chart": chart_data(history)}
 
 
-def load_pr_stats() -> dict | None:
+def load_pr_stats(profile_dir: Path | None = None) -> dict | None:
     """The public PR dataset behind the counter block (profile/data/pr-stats.json).
 
     Deliberately offline, like the star history: the committed snapshot is what
     the page shows, under its own date. None — rendered as unknown — when the
     dataset was never collected or cannot be read; never a guessed zero.
     """
-    path = ROOT.parent / "data" / "pr-stats.json"
+    path = (profile_dir or ROOT.parent) / "data" / "pr-stats.json"
     if not path.exists():
         return None
     try:
@@ -279,18 +287,20 @@ def main(argv: list[str] | None = None) -> int:
 def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
+    parser.add_argument("--profile-dir", type=Path, default=ROOT.parent)
+    parser.add_argument("--strict-refresh", action="store_true")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--update-snapshot", action="store_true", help="Save current public counts for offline builds")
     mode.add_argument("--offline", action="store_true", help="Use the last successful sync without contacting GitHub")
     args = parser.parse_args(argv)
-    profile = ROOT.parent / "projects.json"
+    profile = args.profile_dir / "projects.json"
     cfg = json.loads(profile.read_text())
     handle = os.environ.get("HANDLE") or str(cfg["handle"])
 
     if args.update_snapshot and handle != cfg["handle"]:
         parser.error("Cannot persist statistics for a different handle")
     if not args.offline:
-        refreshed = refresh_snapshot(cfg, handle)
+        refreshed = refresh_snapshot(cfg, handle, strict=args.strict_refresh) if args.strict_refresh else refresh_snapshot(cfg, handle)
         if refreshed and args.update_snapshot:
             profile.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n")
 
@@ -299,7 +309,7 @@ def _main(argv: list[str] | None = None) -> int:
     # Counter, period table, label triage and hour histogram: one view of the
     # same committed dataset, so none of them can disagree with another. It
     # also says which registry entries GitHub confirms in a public repository.
-    cfg["pr_stats"] = load_pr_stats()
+    cfg["pr_stats"] = load_pr_stats(args.profile_dir)
 
     # Counter first: it must come from the same confirmed registry the site
     # and README render, never from a hand-maintained number in projects.json.
@@ -310,9 +320,9 @@ def _main(argv: list[str] | None = None) -> int:
     cfg["stars"] = cfg["stats"]["project_stars"]
     contribution_repos = [str(c["repo"]) for c in registry["featured"]]
     if not args.offline:
-        cfg["stats"]["contribution_stars"] = get_contribution_stars(contribution_repos)
+        cfg["stats"]["contribution_stars"] = get_contribution_stars(contribution_repos, strict=True) if args.strict_refresh else get_contribution_stars(contribution_repos)
 
-    history = load_history()
+    history = load_history(args.profile_dir)
     if history is not None:
         cfg["star_history"] = history
 

@@ -77,7 +77,7 @@ def search_merged_pulls(handle: str) -> list[dict]:
     return items
 
 
-def merged_pull(repo: str, number: int) -> tuple[str, str] | None:
+def merged_pull(repo: str, number: int, *, strict: bool = False) -> tuple[str, str] | None:
     """Confirm the candidate is really merged; return ``(title, merged_at)``.
 
     The search index can lag or disagree with the PR itself, and the registry's
@@ -91,22 +91,35 @@ def merged_pull(repo: str, number: int) -> tuple[str, str] | None:
     """
     payload, status = github.api_get(f"repos/{repo}/pulls/{number}", tolerate=(404,))
     if payload is None:
+        if strict and status == 404:
+            return None  # definitively unconfirmed; never name or publish it
+        if strict:
+            raise github.SyncRefused("candidate unavailable")
         print(f"  WARNING: a candidate PR cannot be read ({status})", file=sys.stderr)
         return None
-    if not isinstance(payload, dict):
+    if not isinstance(payload, dict) or (strict and (status != 200 or type(payload.get("merged")) is not bool or payload.get("number") != number)):
+        if strict:
+            raise github.SyncRefused("candidate response unknown")
         print("  WARNING: a candidate PR has an unexpected response", file=sys.stderr)
         return None
     if not payload.get("merged"):
         return None  # closed without merge: the normal outcome for a candidate
     merged_at = str(payload.get("merged_at", ""))[:10]
     if not MERGED_AT_RE.fullmatch(merged_at):
+        if strict:
+            raise github.SyncRefused("candidate merge date unknown")
         print("  WARNING: a candidate PR has a malformed merged_at", file=sys.stderr)
         return None
     title = str(payload.get("title", ""))
-    if not title:
+    if not title or (strict and not isinstance(payload.get("title"), str)):
+        if strict:
+            raise github.SyncRefused("candidate title unknown")
         print("  WARNING: a candidate PR payload has no title", file=sys.stderr)
         return None
-    if (payload.get("base") or {}).get("repo", {}).get("private") is not False:
+    privacy = (payload.get("base") or {}).get("repo", {}).get("private")
+    if strict and type(privacy) is not bool:
+        raise github.SyncRefused("candidate visibility unknown")
+    if privacy is not False:
         print("  WARNING: a candidate is not in a public repository, skipped", file=sys.stderr)
         return None
     return title, merged_at

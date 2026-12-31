@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-30T17:39:44Z",
+  "generated_at": "2026-12-31T05:48:15Z",
   "handle": "axisrow",
   "timezone": "Asia/Shanghai",
   "columns": [
@@ -255,7 +255,7 @@
       "enhancement"
     ]
   },
-  "not_counted": 24
+  "not_counted": 0
 ,
   "pulls": [
     [0,4,1,"axisrow","2026-08-04T03:06:28Z","m",[]],
