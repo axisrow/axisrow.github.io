@@ -456,6 +456,8 @@ class ArtifactBoundaryTests(unittest.TestCase):
             (root / "profile" / "data").mkdir(parents=True)
             shutil.copyfile(PROJECT_ROOT / "profile" / "data" / "stars-history.json",
                             root / "profile" / "data" / "stars-history.json")
+            shutil.copyfile(PROJECT_ROOT / "profile/data/public-links.json",
+                            root / "profile/data/public-links.json")
             build = root / "build"
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(generate.main(["--offline", "--out-dir", str(build)]), 0)

@@ -15,7 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from profile.sync import build_pages, discover_contributions as discovery, generate, github, pr_stats, public_inventory, stars_history
+from profile.sync import build_pages, discover_contributions as discovery, generate, github, pr_stats, public_inventory, public_links, stars_history
 from profile.sync.apply_site_fragments import apply_site_fragments
 from profile.sync.privacy_boundary import artifact_leaks, canonical, readings
 
@@ -241,6 +241,13 @@ def stage_refresh(root: Path, stage: Path):
     for relative in build_pages.ALLOWED_ARTIFACT_FILES:
         if relative not in ("index.html", "stars-history.json"):
             scan_file(root / relative, needles)
+    # Positive proof of every literal GitHub repo/PR link, independent of
+    # the excluded-record needles (which can be empty on a clean registry).
+    paths = public_links.static_paths(root, build_pages.ALLOWED_ARTIFACT_FILES, skip_index=True)
+    links = public_links.collect([*paths, stage / "index.html", *public_links.generated_paths(out),
+                                  staged_profile / "projects.json", staged_profile / "data/pr-stats.json"])
+    receipt = public_links.verify_live(links, inventory, snapshot)
+    (stage / public_links.RECEIPT).write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n")
     # Final projected metadata/dataset parity before promotion.
     check_projection(read_json(staged_profile / "projects.json"), snapshot)
     public = confirmed_keys(snapshot)
@@ -257,7 +264,7 @@ def stage_refresh(root: Path, stage: Path):
 def promote(root: Path, stage: Path):
     # All API calls, rendering and exclusion checks completed successfully.
     # Only public bytes are promoted; exact fixed paths, never the source history.
-    files = ("profile/projects.json", "profile/data/pr-stats.json", "profile/data/stars-history.json", "index.html")
+    files = ("profile/projects.json", "profile/data/pr-stats.json", "profile/data/stars-history.json", "index.html", public_links.RECEIPT.as_posix())
     paths = (*files, *(p.relative_to(stage).as_posix() for p in (stage / ".build/profile").rglob("*") if p.is_file()))
     for relative in paths:
         target = root / relative
@@ -283,11 +290,19 @@ def main(argv: list[str] | None = None) -> int:
             if args.check:
                 check_projection(read_json(REPO_ROOT / "profile/projects.json"),
                                  read_json(REPO_ROOT / "profile/data/pr-stats.json"))
+                paths = public_links.static_paths(REPO_ROOT, build_pages.ALLOWED_ARTIFACT_FILES)
+                links = public_links.collect([*paths, REPO_ROOT / "profile/projects.json",
+                                              REPO_ROOT / "profile/data/pr-stats.json"])
+                public_links.verify_receipt(links, REPO_ROOT / public_links.RECEIPT)
             else:
                 with tempfile.TemporaryDirectory(prefix="portfolio-public-") as tmp:
                     stage = Path(tmp)
                     counts = stage_refresh(REPO_ROOT, stage)
                     promote(REPO_ROOT, stage)
+    except public_links.PublicLinkRefused as error:
+        print(f"ERROR: public repository link verification refused ({error.missing} unverified distinct repositories); "
+              "no publication is permitted", file=sys.stderr)
+        return 1
     except Exception:
         print("ERROR: public portfolio verification failed; no publication is permitted", file=sys.stderr)
         return 1

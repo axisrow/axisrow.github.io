@@ -115,3 +115,27 @@ and commits only the verified public outputs. CI refuses an unfiltered
 tracked registry with `--check`; this source patch alone does not sanitize
 the existing data. The historical star series baseline is not rewritten;
 future star enumeration explicitly excludes private repositories.
+
+### Positive repository link verification
+
+The refresh also checks each literal standard GitHub repository/PR path in
+the composed index, static Pages allowlist, generated README and public
+metadata. The public account inventory, public PR search responses and fresh
+public dataset are the only possible sources of outward repository
+identities. Unknown static repositories abort without sending their names
+to GitHub. Independently known public repositories are reused, and a
+public search hit not already confirmed by the fresh inventory/dataset
+must pass a live repository visibility check. Any PR link in a verified
+public repository is permitted for this **privacy** boundary, regardless
+of merge/open/nonexistent status; this is not PR existence/link-health
+validation, and no PR enumeration or per-link PR request is performed.
+Query and fragment values are not interpreted as repo paths.
+
+The generated `profile/data/public-links.json` contains only verified public
+repository identities actually linked and is checked offline by both
+`--check` and the Pages builder. The publish refresh revalidates live before
+rewriting this receipt; the offline receipt alone does not establish that
+visibility has not changed today. An independently undiscovered external
+repository fails closed rather than being fetched from a static href.
+The first release requires a successful authorized refresh to generate
+the receipt before CI/build can publish.

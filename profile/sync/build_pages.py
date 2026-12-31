@@ -24,6 +24,7 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from profile.sync.apply_site_fragments import apply_site_fragments
+from profile.sync import public_links
 
 PUBLIC_FILES = (
     "index.html",
@@ -124,9 +125,10 @@ def _write_artifact_files(
     staging copy.
     """
     canonical.mkdir(parents=True, exist_ok=True)
-    generated_site = generated_dir / "site"
 
     for relative in PUBLIC_FILES:
+        if relative == "index.html":
+            continue  # the final composed index is written once below
         source = site_root / relative
         if not source.is_file():
             raise FileNotFoundError(f"missing public source file: {relative}")
@@ -150,19 +152,24 @@ def _write_artifact_files(
             raise FileNotFoundError(f"missing skin frame: {relative}")
         _atomic_copy(source, canonical / relative)
 
-    index_html = apply_site_fragments(
-        (site_root / "index.html").read_text(),
-        (generated_site / "projects.html").read_text(),
-        (generated_site / "stars.html").read_text(),
-        json.loads((generated_site / "stats.json").read_text()),
-        (generated_site / "contributions.html").read_text(),
-    )
+    index_html = _render_index(site_root, generated_dir)
     _atomic_write(canonical / "index.html", index_html)
 
     stars_history = site_root / "profile" / "data" / "stars-history.json"
     if not stars_history.is_file():
         raise FileNotFoundError("missing profile/data/stars-history.json")
     _atomic_copy(stars_history, canonical / "stars-history.json")
+
+
+def _render_index(site_root: Path, generated_dir: Path) -> str:
+    generated_site = generated_dir / "site"
+    return apply_site_fragments(
+        (site_root / "index.html").read_text(),
+        (generated_site / "projects.html").read_text(),
+        (generated_site / "stars.html").read_text(),
+        json.loads((generated_site / "stats.json").read_text()),
+        (generated_site / "contributions.html").read_text(),
+    )
 
 
 def _atomic_write(target: Path, data: str) -> None:
@@ -269,9 +276,17 @@ def _retire_stale(canonical: Path, relative: Path = Path("")) -> None:
 def build_pages(site_root: Path, generated_dir: Path) -> None:
     """Build the canonical Pages artifact at ``site_root / .pages-dist``."""
     canonical = _resolve_canonical(site_root)
+    # Check every final literal GitHub link against the last live public proof
+    # before any Pages output is created or overwritten.
+    paths = public_links.static_paths(site_root, ALLOWED_ARTIFACT_FILES, skip_index=True)
+    links = public_links.collect([*paths, *public_links.generated_paths(generated_dir)])
+    links.update(public_links.text_links(_render_index(site_root, generated_dir)))
+    public_links.verify_receipt(links, site_root / public_links.RECEIPT)
     _retire_stale(canonical)
     _write_artifact_files(site_root, generated_dir, canonical)
     _validate_artifact(canonical)
+    public_links.verify_receipt(public_links.collect(canonical / name for name in ALLOWED_ARTIFACT_FILES),
+                                site_root / public_links.RECEIPT)
 
 
 def main() -> int:

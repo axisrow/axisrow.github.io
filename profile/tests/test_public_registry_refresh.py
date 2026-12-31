@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from profile.sync import build_pages, github, public_inventory, refresh_public_registry as refresh, stars_history
+from profile.sync import build_pages, github, public_inventory, public_links, refresh_public_registry as refresh, stars_history
 from urllib.parse import unquote
 from datetime import date
 
@@ -297,6 +297,50 @@ class PublicRegistryRefreshTests(unittest.TestCase):
         original = self.last_outputs()
         self.assertEqual(refresh.main(["--check"]), 1)
         self.assertEqual(self.last_outputs(), original)
+
+    def test_after_cleanup_unknown_static_repo_refused_by_refresh_check_and_builder(self):
+        self.assertEqual(refresh.main([]), 0)
+        self.assertEqual(refresh.main(["--check"]), 0)
+        proof = self.root / public_links.RECEIPT
+        before_receipt = proof.read_bytes()
+        build_pages.build_pages(self.root, self.root / ".build/profile")
+        artifact_index = self.root / ".pages-dist/index.html"
+        previous_artifact = artifact_index.read_bytes()
+        # The old hidden row no longer exists in projects.json. An unrelated
+        # unknown link outside the managed markers still has no positive proof.
+        unknown = "UNINDEXED-REPO-SENTINEL/unknown"
+        self.index.write_text(self.index.read_text() + f'<a href="https://github.com/{unknown}/pull/999999">link</a>')
+        original = self.last_outputs()
+        self.api.reset_mock()
+        self.graphql.reset_mock()
+        self.assertEqual(refresh.main([]), 1)
+        self.assertEqual(self.last_outputs(), original)
+        self.assertEqual(proof.read_bytes(), before_receipt)
+        self.assertEqual(refresh.main(["--check"]), 1)
+        with self.assertRaises(ValueError):
+            build_pages.build_pages(self.root, self.root / ".build/profile")
+        self.assertEqual(artifact_index.read_bytes(), previous_artifact)
+        self.assertFalse(any(unknown.casefold() in str(call).casefold() for call in self.api.call_args_list + self.graphql.call_args_list))
+        self.assertNotIn(unknown, self.log.getvalue())
+
+    def test_public_repo_unmerged_or_unverified_pr_number_not_a_private_repo(self):
+        self.index.write_text(self.index.read_text() + f'<a href="https://github.com/{UP_PUBLIC}/pull/999999">open PR</a>')
+        self.assertEqual(refresh.main([]), 0)
+        self.assertEqual(refresh.main(["--check"]), 0)
+        build_pages.build_pages(self.root, self.root / ".build/profile")
+        self.assertIn(f"{UP_PUBLIC}/pull/999999", (self.root / ".pages-dist/index.html").read_text())
+        self.assertFalse(any("999999" in str(call) for call in self.api.call_args_list + self.graphql.call_args_list))
+        receipt = json.loads((self.root / public_links.RECEIPT).read_text())
+        self.assertIn(UP_PUBLIC.casefold(), receipt["repos"])
+        self.assertNotIn("999999", json.dumps(receipt))
+
+    def test_missing_public_proof_receipt_refuses_check_and_builder(self):
+        self.assertEqual(refresh.main([]), 0)
+        (self.root / public_links.RECEIPT).unlink()
+        self.assertEqual(refresh.main(["--check"]), 1)
+        with self.assertRaises(ValueError):
+            build_pages.build_pages(self.root, self.root / ".build/profile")
+        self.assertFalse((self.root / ".pages-dist").exists())
 
     def test_workflow_uses_staged_refresh_not_private_credentials(self):
         root = Path(__file__).resolve().parents[2]

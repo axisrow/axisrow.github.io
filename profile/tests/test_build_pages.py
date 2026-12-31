@@ -66,6 +66,7 @@ def _seed_site_root(temp: Path) -> Path:
     data = temp / "profile" / "data"
     data.mkdir(parents=True)
     (data / "stars-history.json").write_text(json.dumps({"history": [1, 2, 3]}))
+    (data / "public-links.json").write_bytes((REPO / "profile/data/public-links.json").read_bytes())
     return temp
 
 

@@ -123,10 +123,10 @@ jobs:
           TOKEN: ${{ steps.token.outputs.token }}
         run: |
           test -n "$TOKEN" || { echo "::error::TOKEN is empty"; exit 1; }
-          if git diff --quiet -- profile/data/stars-history.json profile/data/pr-stats.json profile/projects.json index.html; then
+          if git ls-files --error-unmatch profile/data/public-links.json >/dev/null 2>&1 && git diff --quiet -- profile/data/stars-history.json profile/data/pr-stats.json profile/data/public-links.json profile/projects.json index.html; then
             echo "Generated files unchanged."
           else
-            git add profile/data/stars-history.json profile/data/pr-stats.json profile/projects.json index.html
+            git add profile/data/stars-history.json profile/data/pr-stats.json profile/data/public-links.json profile/projects.json index.html
             git -c user.email="4278593+axisrow-ci[bot]@users.noreply.github.com" \
               -c user.name="axisrow-ci[bot]" commit -m \
               "bot: sync portfolio projects and stars ($(date -u +%Y-%m-%d)) [skip ci]"
