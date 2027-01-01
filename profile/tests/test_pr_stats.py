@@ -75,9 +75,11 @@ def entry(repo, number, **extra):
             "role": "author", "featured": False, **extra}
 
 
-def collected(fake, cfg, previous=None, allow_shrink=False):
+def collected(fake, cfg, previous=None, allow_shrink=False, public_own=None):
+    if public_own is None:
+        public_own = {name.casefold(): name for names in cfg["projects"].values() for name in names}
     with mock.patch.object(pr_stats.github, "graphql", fake):
-        return collect(cfg, previous, allow_shrink)
+        return collect(cfg, previous, allow_shrink, public_own=public_own)
 
 
 def dataset(specs, generated_at="2026-12-30T12:00:00Z"):
@@ -106,11 +108,37 @@ class CollectTests(unittest.TestCase):
         self.assertEqual((view["all"]["merged"], view["all"]["unmerged"], view["all"]["closed"]), (2, 1, 3))
         self.assertEqual(view["scope"], {"own": ["axisrow/alpha"], "upstream": []})
 
-    def test_only_the_scoped_repositories_are_asked_and_counted(self):
-        fake = FakeGitHub(repos={"axisrow/alpha": ALPHA}, pulls={"axisrow/alpha": [node(1)], "axisrow/other": [node(9)]})
-        snapshot = collected(fake, config())
-        self.assertEqual(fake.asked, [("repo", "axisrow/alpha"), ("labels", "axisrow/alpha")])
-        self.assertEqual([row[2] for row in snapshot["pulls"]], [1])
+    def test_all_public_owned_repositories_counted_separately_from_cards(self):
+        other = public("axisrow", "other")
+        fake = FakeGitHub(repos={"axisrow/alpha": ALPHA, "axisrow/other": other,
+                               "axisrow/private-fixture": dict(ALPHA, private=True)},
+                          pulls={"axisrow/alpha": [node(1, at="2026-12-30T16:00:00Z")],
+                                 "axisrow/other": [node(9, at="2026-12-30T18:00:00Z", author="bot")],
+                                 "axisrow/private-fixture": [node(10)]})
+        cfg = config()
+        snapshot = collected(fake, cfg, public_own={"alpha": "alpha", "other": "other"})
+        self.assertEqual(fake.asked, [("repo", "axisrow/alpha"), ("labels", "axisrow/alpha"),
+                                      ("repo", "axisrow/other"), ("labels", "axisrow/other")])
+        self.assertEqual(snapshot["own_scope"], "all_public")
+        self.assertEqual(snapshot["repos"], ["axisrow/alpha", "axisrow/other"])
+        self.assertEqual(cfg["projects"], {"Tools": ["alpha"]})
+        self.assertEqual([row[2] for row in snapshot["pulls"]], [1, 9])
+        snapshot["generated_at"] = "2026-12-31T02:04:45Z"
+        view = summarize(snapshot)
+        self.assertEqual(view["all"]["merged"], 2)
+        self.assertEqual(sum(view["hourly"]["totals"]), 2)
+        self.assertEqual(sum(view["hourly"]["nights"]), 1)
+        self.assertEqual(sum(view["hourly"]["upstream"]), 0)
+        self.assertIn("is%3Apublic", view["verify"]["own"])
+        self.assertIn("user%3Aaxisrow", view["verify"]["own"])
+
+    def test_public_inventory_race_refuses_before_reading_newly_private_rows(self):
+        fake = FakeGitHub(repos={"axisrow/alpha": ALPHA,
+                                "axisrow/other": dict(public("axisrow", "other"), private=True)},
+                          pulls={"axisrow/other": [node(9)]})
+        with self.assertRaisesRegex(RuntimeError, "not a public repository"):
+            collected(fake, config(), public_own={"alpha": "alpha", "other": "other"})
+        self.assertNotIn(("labels", "axisrow/other"), fake.asked)
 
     def test_registry_drives_upstream_merged_and_the_walk_adds_the_unmerged(self):
         fake = FakeGitHub(repos={"axisrow/alpha": ALPHA, "acme/up": UP},
@@ -205,7 +233,8 @@ class CollectTests(unittest.TestCase):
             cfg = Path(tmp) / "projects.json"
             cfg.write_text(json.dumps(config()))
             out.write_text(committed)
-            with mock.patch.object(pr_stats, "ROOT", Path(tmp)):
+            with (mock.patch.object(pr_stats, "ROOT", Path(tmp)),
+                  mock.patch.object(pr_stats.public_inventory, "public_owner_repositories", return_value={"alpha": "alpha"})):
                 with mock.patch.object(pr_stats.github, "graphql", side_effect=OSError("offline")):
                     self.assertEqual(main(["--out", str(out)]), 0)
                 self.assertEqual(out.read_text(), committed)  # stale, but still the last verified data

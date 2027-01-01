@@ -107,7 +107,7 @@ def verify_live(links: set[str], inventory: tuple[dict, dict], snapshot: dict) -
         if (status != 200 or not isinstance(metadata, dict) or metadata.get("private") is not False
                 or metadata.get("visibility") != "public"):
             refuse(1)
-    # Persist only positively verified public repositories actually linked.
+    # Persist only positively verified public repositories linked or counted.
     # No PR number, other search hit or unmatched static value is retained.
     return {"schema": 1, "repos": sorted(links)}
 

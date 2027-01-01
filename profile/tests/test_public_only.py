@@ -148,6 +148,7 @@ class CollectorSentinelTests(unittest.TestCase):
         out = io.StringIO()
         err = io.StringIO()
         with TemporaryDirectory() as tmp, mock.patch.object(pr_stats, "ROOT", Path(tmp)), \
+                mock.patch.object(pr_stats.public_inventory, "public_owner_repositories", return_value={}), \
                 mock.patch.object(pr_stats.github, "graphql", graphql), contextlib.redirect_stdout(out), \
                 contextlib.redirect_stderr(err):
             (Path(tmp) / "projects.json").write_text(json.dumps(cfg))
@@ -175,7 +176,7 @@ class CollectorSentinelTests(unittest.TestCase):
 
         cfg = {"handle": "axisrow", "projects": {}, "contributions": [entry(PUBLIC_REPO, 1)]}
         with mock.patch.object(pr_stats.github, "graphql", graphql), contextlib.redirect_stderr(io.StringIO()):
-            snapshot = pr_stats.collect(cfg)
+            snapshot = pr_stats.collect(cfg, public_own={})
         self.assertEqual((snapshot["not_counted"], snapshot["pulls"]), (1, []))
 
 
@@ -264,6 +265,8 @@ class FailurePathSentinelTests(unittest.TestCase):
                 (Path(tmp) / "projects.json").write_text(json.dumps(
                     {"handle": SENTINEL, "projects": {"Tools": ["not-public"]}, "contributions": []}))
                 with mock.patch.object(pr_stats, "ROOT", Path(tmp)), \
+                        mock.patch.object(pr_stats.public_inventory, "PUBLIC_HANDLE", SENTINEL), \
+                        mock.patch.object(pr_stats.public_inventory, "public_owner_repositories", return_value={"not-public": "not-public"}), \
                         mock.patch.object(pr_stats.github, "graphql", mock.Mock(return_value=answer)), \
                         contextlib.redirect_stderr(err):
                     self.assertEqual(pr_stats.main(["--out", str(target)]), 0)
@@ -286,6 +289,8 @@ class FailurePathSentinelTests(unittest.TestCase):
                 (Path(tmp) / "projects.json").write_text(json.dumps(
                     {"handle": SENTINEL, "projects": {"Tools": cards}, "contributions": contributions}))
                 with mock.patch.object(pr_stats, "ROOT", Path(tmp)), \
+                        mock.patch.object(pr_stats.public_inventory, "PUBLIC_HANDLE", SENTINEL), \
+                        mock.patch.object(pr_stats.public_inventory, "public_owner_repositories", return_value={name: name for name in cards}), \
                         mock.patch.object(pr_stats.github, "graphql", api), contextlib.redirect_stderr(err):
                     self.assertEqual(pr_stats.main(["--out", str(target)]), 0)
                 self.assertEqual(target.read_text(), "committed")  # stale, still the last verified data
@@ -327,8 +332,10 @@ class FailurePathSentinelTests(unittest.TestCase):
         ]
         for phrase, cfg, api, previous in cases:
             with self.subTest(phrase=phrase), contextlib.redirect_stderr(io.StringIO()):
-                with mock.patch.object(pr_stats.github, "graphql", api), self.assertRaises(RuntimeError) as raised:
-                    pr_stats.collect(cfg, previous)
+                with (mock.patch.object(pr_stats.public_inventory, "PUBLIC_HANDLE", SENTINEL),
+                      mock.patch.object(pr_stats.github, "graphql", api), self.assertRaises(RuntimeError) as raised):
+                    own = {name: name for names in cfg["projects"].values() for name in names}
+                    pr_stats.collect(cfg, previous, public_own=own)
             self.assertIn(phrase, str(raised.exception))
             assert_no_needle(self, str(raised.exception), "collector refusal")
 

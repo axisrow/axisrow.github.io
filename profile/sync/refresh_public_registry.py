@@ -31,7 +31,7 @@ def confirmed_keys(snapshot: dict) -> set[tuple[str, int]]:
     return {(snapshot["repos"][row[1]], row[2]) for row in snapshot["pulls"] if row[0] == 1 and row[5] == "m"}
 
 
-def check_projection(cfg: dict, snapshot: dict) -> None:
+def check_projection(cfg: dict, snapshot: dict, own_inventory: dict[str, str] | None = None) -> None:
     """Offline CI gate: the *tracked* registry must itself contain only confirmed entries."""
     rows = cfg["contributions"]
     keys = [(row["repo"], row["pr_number"]) for row in rows]
@@ -39,7 +39,20 @@ def check_projection(cfg: dict, snapshot: dict) -> None:
         refuse()
     own = {f'{cfg["handle"]}/{name}'.casefold() for names in cfg["projects"].values() for name in names}
     scoped = {snapshot["repos"][index].casefold() for index in snapshot["scope"]["own"]}
-    if own != scoped:
+    mode = snapshot.get("own_scope", "portfolio")
+    if mode == "portfolio":
+        if own != scoped or own_inventory is not None:
+            refuse()
+    elif mode == "all_public":
+        if not own.issubset(scoped) or any(not slug.startswith(f'{cfg["handle"].casefold()}/') for slug in scoped):
+            refuse()
+        allowed = {0: set(snapshot["scope"]["own"]), 1: set(snapshot["scope"]["upstream"])}
+        if (allowed[0] | allowed[1] != set(range(len(snapshot["repos"])))
+                or any(row[1] not in allowed[row[0]] for row in snapshot["pulls"])):
+            refuse()
+        if own_inventory is not None and scoped != {f'{cfg["handle"]}/{name}'.casefold() for name in own_inventory.values()}:
+            refuse()
+    else:
         refuse()
     names = {name for group in cfg["projects"].values() for name in group}
     if not set(cfg["descriptions"]).issubset(names) or any(row["project"] not in names for row in cfg.get("cases", [])):
@@ -170,8 +183,8 @@ def project(cfg: dict, previous: dict, inventory: tuple[dict, dict]) -> tuple[di
                                "merged_at": merged_at, "role": "author", "featured": False})
             public_repos.add(slug)
     projection["contributions"] = candidates
-    snapshot = pr_stats.collect(projection, previous)
-    check_projection(projection, snapshot)  # independent fresh GraphQL confirmation
+    snapshot = pr_stats.collect(projection, previous, public_own=own_inventory)
+    check_projection(projection, snapshot, own_inventory)  # independent fresh GraphQL confirmation
     stats.pop("merged_upstream_prs", None)  # Derived by generate.py at render time.
     if "contribution_stars" in stats:
         stats["contribution_stars"] = {name: value for name, value in stats["contribution_stars"].items()
@@ -246,10 +259,12 @@ def stage_refresh(root: Path, stage: Path):
     paths = public_links.static_paths(root, build_pages.ALLOWED_ARTIFACT_FILES, skip_index=True)
     links = public_links.collect([*paths, stage / "index.html", *public_links.generated_paths(out),
                                   staged_profile / "projects.json", staged_profile / "data/pr-stats.json"])
+    # Verify every scoped repository even if the public plot has no literal link to it.
+    links.update(name.casefold() for name in snapshot["repos"])
     receipt = public_links.verify_live(links, inventory, snapshot)
     (stage / public_links.RECEIPT).write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n")
     # Final projected metadata/dataset parity before promotion.
-    check_projection(read_json(staged_profile / "projects.json"), snapshot)
+    check_projection(read_json(staged_profile / "projects.json"), snapshot, inventory[0])
     public = confirmed_keys(snapshot)
     public_folded = {public_inventory.key(slug, number) for slug, number in public}
     excluded = sum(public_inventory.key(row["repo"], row["pr_number"]) not in public_folded for row in cfg["contributions"])
@@ -288,11 +303,13 @@ def main(argv: list[str] | None = None) -> int:
         # or intermediate generator diagnostics into the public Actions log.
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             if args.check:
-                check_projection(read_json(REPO_ROOT / "profile/projects.json"),
-                                 read_json(REPO_ROOT / "profile/data/pr-stats.json"))
+                snapshot = read_json(REPO_ROOT / "profile/data/pr-stats.json")
+                check_projection(read_json(REPO_ROOT / "profile/projects.json"), snapshot)
                 paths = public_links.static_paths(REPO_ROOT, build_pages.ALLOWED_ARTIFACT_FILES)
                 links = public_links.collect([*paths, REPO_ROOT / "profile/projects.json",
                                               REPO_ROOT / "profile/data/pr-stats.json"])
+                if snapshot.get("own_scope") == "all_public":
+                    links.update(name.casefold() for name in snapshot["repos"])
                 public_links.verify_receipt(links, REPO_ROOT / public_links.RECEIPT)
             else:
                 with tempfile.TemporaryDirectory(prefix="portfolio-public-") as tmp:

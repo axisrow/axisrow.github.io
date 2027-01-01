@@ -856,6 +856,17 @@ function loadI18nSandbox(script) {
   return sandbox.window.PortfolioI18n;
 }
 
+test('Russian merge labels use Влитые PR consistently', async () => {
+  const { translate } = loadI18nSandbox(await source('i18n.js'));
+  assert.equal(translate('ru', 'history.prs'), 'Влитые PR');
+  assert.equal(translate('ru', 'pr.theadMerged'), 'Влитых PR');
+  for (const key of ['pr.history.title', 'pr.history.note', 'pr.history.explore', 'pr.history.value', 'pr.history.status', 'pr.history.chartTitle', 'pr.history.chartDesc', 'pr.history.table', 'pr.hour.explore', 'pr.hour.value', 'pr.hour.table', 'pr.hour.chartTitle', 'pr.countsTitle', 'pr.mergedTotal', 'pr.hoursTitle', 'pr.hoursPeriod', 'pr.nightOf', 'pr.hoursTable', 'pr.triageTitle']) {
+    assert.match(translate('ru', key), /влит/i, key);
+    assert.doesNotMatch(translate('ru', key), /принят/i, key);
+  }
+  assert.match(translate('ru', 'pr.scopeAllNote'), /все .*публичных.*приватные.*исключены/i);
+});
+
 test('i18n dictionaries cover every data-i18n / data-i18n-attr / data-i18n-meta key used in the markup', async () => {
   const html = await source('index.html');
   const starsTemplate = await source('profile/sync/templates/stars.html.j2');
@@ -1171,11 +1182,11 @@ test('applyTranslations interpolates meta.description/ogDescription from live da
   i18n.setLanguage('ru', false);
   assert.equal(
     descriptionMeta.getAttribute('content'),
-    'Python-инженер: инструменты для AI-агентов, автоматизация и системы данных. 42 PR, принятых в upstream · 150 звёзд · 9 проектов со звёздами.'
+    'Python-инженер: инструменты для AI-агентов, автоматизация и системы данных. 42 PR, влитых в upstream · 150 звёзд · 9 проектов со звёздами.'
   );
   assert.equal(
     ogDescriptionMeta.getAttribute('content'),
-    'Инструменты для AI-агентов, автоматизация и системы данных. 42 PR, принятых в upstream · 150 звёзд · 9 проектов со звёздами.'
+    'Инструменты для AI-агентов, автоматизация и системы данных. 42 PR, влитых в upstream · 150 звёзд · 9 проектов со звёздами.'
   );
   assert.doesNotMatch(descriptionMeta.getAttribute('content'), /\{prs\}|\{stars\}|\{starred\}/);
 });
