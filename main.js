@@ -896,14 +896,14 @@
     var firstMs = Date.parse(svg.getAttribute('data-first') + 'T00:00:00Z');
     if (isNaN(firstMs) || totals.some(isNaN) || nights.length !== count || upstream.length !== count) return;
 
-    var DAY_MS = 86400000, HOUR_MS = 3600000, stepMs = DAY_MS;
+    var DAY_MS = 86400000, HOUR_MS = 3600000, HOUR_BUCKETS = 7 * 24, stepMs = DAY_MS;
     var daily = { totals: totals, nights: nights, upstream: upstream, firstMs: firstMs };
     var hours = {
       totals: numbers('data-hourly-totals'), nights: numbers('data-hourly-nights'),
       upstream: numbers('data-hourly-upstream'), firstMs: Date.parse(svg.getAttribute('data-hourly-first') + 'Z'),
       asOf: svg.getAttribute('data-hourly-as-of')
     };
-    var hasHours = hours.totals.length === 48 && hours.nights.length === 48 && hours.upstream.length === 48 &&
+    var hasHours = hours.totals.length === HOUR_BUCKETS && hours.nights.length === HOUR_BUCKETS && hours.upstream.length === HOUR_BUCKETS &&
       !isNaN(hours.firstMs) && !!hours.asOf && hours.totals.every(Number.isFinite) &&
       hours.nights.every(Number.isFinite) && hours.upstream.every(Number.isFinite);
     var hourly = false;
@@ -1066,7 +1066,7 @@
       setText('change', change === null ? '—' : (change > 0 ? '+' : change < 0 ? '−' : '') + Math.abs(change) + '%');
       presets.forEach(function (button) {
         var days = button.dataset.range === 'all' ? count : Number(button.dataset.range);
-        var active = hourly ? button.dataset.range === '48h' : days === range;
+        var active = hourly ? button.dataset.range === '7d-hours' : days === range;
         button.classList.toggle('is-active', active);
         button.setAttribute('aria-pressed', String(active));
       });
@@ -1215,10 +1215,14 @@
       if (event.key === 'Escape') hideDay();
     });
     presets.forEach(function (button) {
-      if (button.dataset.range === '48h' && !hasHours) button.hidden = true;
+      if (button.dataset.range === '7d-hours' && !hasHours) button.hidden = true;
       button.addEventListener('click', function () {
         var preset = button.dataset.range;
-        switchMode(preset === '48h', preset === '48h' ? 48 : preset === 'all' ? 'all' : Number(preset));
+        var useHours = preset === '7d-hours';
+        // Keep individual hours readable when the strip opens on a phone;
+        // the seven-day dataset remains scrollable, and zoom out gives the whole week.
+        var visibleHours = Math.max(6, Math.floor(scroller.clientWidth / 6));
+        switchMode(useHours, useHours ? Math.min(HOUR_BUCKETS, visibleHours) : preset === 'all' ? 'all' : Number(preset));
       });
     });
     zoomIn.addEventListener('click', function () { setRange(range / 1.5); });

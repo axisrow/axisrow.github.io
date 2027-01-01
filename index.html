@@ -280,7 +280,7 @@
         <div class="stars-chart pr-history" id="pr-history">
           <div class="pr-history-controls" hidden>
             <div class="pr-history-ranges" role="group" aria-label="Shown period" data-i18n-attr="aria-label:pr.history.period">
-              <button class="pill-control" type="button" data-range="48h" aria-pressed="false" data-i18n="pr.hour.range">48 hours</button>
+              <button class="pill-control" type="button" data-range="7d-hours" aria-pressed="false" data-i18n="pr.hour.range">7 days · hourly</button>
               <button class="pill-control" type="button" data-range="30" aria-pressed="false" data-i18n="pr.history.range" data-i18n-vars='{"n":"30"}'>30 days</button>
               <button class="pill-control" type="button" data-range="90" aria-pressed="false" data-i18n="pr.history.range" data-i18n-vars='{"n":"90"}'>90 days</button>
               <button class="pill-control" type="button" data-range="365" aria-pressed="false" data-i18n="pr.history.range" data-i18n-vars='{"n":"365"}'>365 days</button>
@@ -291,10 +291,10 @@
               <button class="pill-control" type="button" data-zoom="in" aria-label="Zoom in" data-i18n-attr="aria-label:pr.history.zoomIn">+</button>
             </div>
           </div>
-          <p class="pr-note pr-hour-coverage" hidden data-i18n="pr.hour.coverage" data-i18n-vars='{"asOf":"2027-01-01 11:22:07"}'>Snapshot 2027-01-01 11:22:07 (Asia/Shanghai, UTC+8). The last hour is partial; later hours are not covered.</p>
+          <p class="pr-note pr-hour-coverage" hidden data-i18n="pr.hour.coverage" data-i18n-vars='{"asOf":"2027-01-01 11:22:07"}'>Snapshot 2027-01-01 11:22:07 (Asia/Shanghai, UTC+8). Seven days of hourly data; scroll or zoom to explore. The last hour is partial; later hours are not covered.</p>
           <div class="pr-history-plot">
             <div class="pr-history-scroll" role="region" tabindex="0" aria-label="Daily timeline, scrolls sideways" data-i18n-attr="aria-label:pr.history.scroll">
-              <svg class="pr-history-svg" viewBox="0 0 960 340" role="img" aria-labelledby="pr-history-chart-title pr-history-chart-desc" data-first="2025-11-19" data-totals="2 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 2 1 0 0 0 0 0 0 0 0 0 0 0 0 0 2 0 0 0 1 3 1 0 0 0 4 5 8 2 8 4 7 2 5 3 10 34 2 0 19 0 4 17 9 7 11 10 1 30 9 3 9 5 0 4 15 9 20 7 6 5 23 9 7 8 9 2 3 7 4 14 2 1 5 10 2 5 12 7 21 14 13 19 7 4 0 0 1 0 1 0 0 1 2 0 0 0 0 0 1 2 22 16 13 5 31 25 20 25 16 24 32 23 27 37 38 16 5 0 5 10 3 21 28 10 10 13 25 35 51 2 14 71 2 12 28 41 16 6 0 13 23 15 28 39 7 8 5 6 0 18 7 14 1 10 6 9 3 10 2 4 17 22 21 8 37 10 17 15 55 30 12 7 10 15 29 30 46 7 24 9 5 15 6 12 22 49 20 8 29 23 36 29 44 24 11 18 26 29 74 72 22 28 39 29 22 19 13 10 16 40 23 49 50 15 3 5 2 5 3 5 6 0 24 19 23 5 11 6 18 9 23 31 28 17 15 27 9 8 6 4 27 29 11 3 10 34 12 18 14 27 37 12 4 68 46 37 20 77 38 39 72 30 30 55 55 84 39 51 40 78 34 11 26 5 16 25 23 15 31 40 27 44 9 5 15 7 8 17 20 22 17 8 17 13 12 0 3 0 15 21 24 42 18 11 19 24 28 11 1 27 55 28 26 27 23 27 27 25 21 24 37 13 12 18 51 77 6" data-nights="0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 1 0 0 1 0 0 0 0 0 0 4 0 0 12 0 0 0 1 0 0 0 0 2 0 0 0 0 0 0 2 2 0 1 1 0 0 4 0 1 0 0 1 0 0 2 0 0 0 0 0 0 3 0 0 5 0 5 1 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 12 2 1 0 6 1 3 8 1 0 6 1 0 0 0 0 0 4 0 0 1 6 1 6 0 0 2 0 1 0 8 2 1 0 0 1 0 0 4 1 0 0 1 0 0 1 9 0 0 0 0 2 1 0 0 1 4 2 4 2 0 0 0 23 0 1 0 0 0 4 4 12 0 1 0 0 1 0 0 0 10 4 0 0 0 0 0 2 5 0 0 3 2 12 9 0 0 6 0 0 0 7 0 0 2 0 0 1 0 0 2 0 0 0 0 0 0 2 0 2 0 0 1 2 0 2 0 1 0 0 0 3 1 0 0 1 0 2 0 0 1 0 0 0 0 5 1 0 6 1 3 0 0 0 1 3 9 0 2 4 6 0 0 0 13 0 0 1 0 0 0 0 0 0 7 0 1 3 0 6 3 0 6 0 1 0 1 1 0 0 0 0 0 0 0 0 1 0 0 0 0 7 0 0 3 15 12 8 10 11 1 0 0 1 2 6 2 1 0 10 16 1" data-upstream="2 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 0 1 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 3 0 0 1 0 1 1 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 1 1 0 0 1 0 0 0 1 0 0 0 0 1 0 2 0 0 0 0 0 2 2 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 4 10 0 0 11 17 8 4 6 10 8 11 0 1 5 7 10 1 0 1 1 2 1 2 2 6 0 2 1 1 1 0 2 0 1 1 1 0 0 0 0 1 0 2 0 0 0 0 0 0 0 3 29 0 0 0 0 1 0 0 0 1 1 1 1 0 0 0 1 0 0 0 1 0 0 0 0 0" data-hourly-first="2026-12-30T12:00:00" data-hourly-as-of="2027-01-01 11:22:07" data-hourly-totals="7 4 3 3 3 3 1 4 1 4 2 1 1 2 1 1 0 0 7 7 0 4 5 4 3 1 3 6 4 3 4 7 7 3 3 1 1 0 1 0 0 0 0 0 0 1 2 1" data-hourly-nights="0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 0 0 7 7 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0" data-hourly-upstream="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0">
+              <svg class="pr-history-svg" viewBox="0 0 960 340" role="img" aria-labelledby="pr-history-chart-title pr-history-chart-desc" data-first="2025-11-19" data-totals="2 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 2 1 0 0 0 0 0 0 0 0 0 0 0 0 0 2 0 0 0 1 3 1 0 0 0 4 5 8 2 8 4 7 2 5 3 10 34 2 0 19 0 4 17 9 7 11 10 1 30 9 3 9 5 0 4 15 9 20 7 6 5 23 9 7 8 9 2 3 7 4 14 2 1 5 10 2 5 12 7 21 14 13 19 7 4 0 0 1 0 1 0 0 1 2 0 0 0 0 0 1 2 22 16 13 5 31 25 20 25 16 24 32 23 27 37 38 16 5 0 5 10 3 21 28 10 10 13 25 35 51 2 14 71 2 12 28 41 16 6 0 13 23 15 28 39 7 8 5 6 0 18 7 14 1 10 6 9 3 10 2 4 17 22 21 8 37 10 17 15 55 30 12 7 10 15 29 30 46 7 24 9 5 15 6 12 22 49 20 8 29 23 36 29 44 24 11 18 26 29 74 72 22 28 39 29 22 19 13 10 16 40 23 49 50 15 3 5 2 5 3 5 6 0 24 19 23 5 11 6 18 9 23 31 28 17 15 27 9 8 6 4 27 29 11 3 10 34 12 18 14 27 37 12 4 68 46 37 20 77 38 39 72 30 30 55 55 84 39 51 40 78 34 11 26 5 16 25 23 15 31 40 27 44 9 5 15 7 8 17 20 22 17 8 17 13 12 0 3 0 15 21 24 42 18 11 19 24 28 11 1 27 55 28 26 27 23 27 27 25 21 24 37 13 12 18 51 77 6" data-nights="0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 1 0 0 1 0 0 0 0 0 0 4 0 0 12 0 0 0 1 0 0 0 0 2 0 0 0 0 0 0 2 2 0 1 1 0 0 4 0 1 0 0 1 0 0 2 0 0 0 0 0 0 3 0 0 5 0 5 1 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 12 2 1 0 6 1 3 8 1 0 6 1 0 0 0 0 0 4 0 0 1 6 1 6 0 0 2 0 1 0 8 2 1 0 0 1 0 0 4 1 0 0 1 0 0 1 9 0 0 0 0 2 1 0 0 1 4 2 4 2 0 0 0 23 0 1 0 0 0 4 4 12 0 1 0 0 1 0 0 0 10 4 0 0 0 0 0 2 5 0 0 3 2 12 9 0 0 6 0 0 0 7 0 0 2 0 0 1 0 0 2 0 0 0 0 0 0 2 0 2 0 0 1 2 0 2 0 1 0 0 0 3 1 0 0 1 0 2 0 0 1 0 0 0 0 5 1 0 6 1 3 0 0 0 1 3 9 0 2 4 6 0 0 0 13 0 0 1 0 0 0 0 0 0 7 0 1 3 0 6 3 0 6 0 1 0 1 1 0 0 0 0 0 0 0 0 1 0 0 0 0 7 0 0 3 15 12 8 10 11 1 0 0 1 2 6 2 1 0 10 16 1" data-upstream="2 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 0 1 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 3 0 0 1 0 1 1 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 1 1 0 0 1 0 0 0 1 0 0 0 0 1 0 2 0 0 0 0 0 2 2 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 4 10 0 0 11 17 8 4 6 10 8 11 0 1 5 7 10 1 0 1 1 2 1 2 2 6 0 2 1 1 1 0 2 0 1 1 1 0 0 0 0 1 0 2 0 0 0 0 0 0 0 3 29 0 0 0 0 1 0 0 0 1 1 1 1 0 0 0 1 0 0 0 1 0 0 0 0 0" data-hourly-first="2026-12-25T12:00:00" data-hourly-as-of="2027-01-01 11:22:07" data-hourly-totals="1 1 0 0 0 0 1 2 1 0 3 0 1 0 3 0 0 0 0 3 2 1 0 0 1 0 5 5 0 0 3 3 5 2 1 2 2 0 0 0 0 0 0 2 0 1 2 0 0 0 2 1 1 2 0 0 0 0 0 0 2 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 1 0 6 0 0 0 0 0 0 0 0 0 0 0 0 1 1 3 1 1 0 1 1 1 0 4 1 1 0 2 2 3 3 1 0 5 1 0 0 0 0 0 7 4 3 3 3 3 1 4 1 4 2 1 1 2 1 1 0 0 7 7 0 4 5 4 3 1 3 6 4 3 4 7 7 3 3 1 1 0 1 0 0 0 0 0 0 1 2 1" data-hourly-nights="0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 0 0 0 0 3 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 1 0 5 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 0 0 7 7 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0" data-hourly-upstream="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0">
                 <title id="pr-history-chart-title" data-i18n-meta="pr.history.chartTitle">Merged pull requests per day, Asia/Shanghai</title>
                 <desc id="pr-history-chart-desc" data-i18n-meta="pr.history.chartDesc" data-i18n-vars='{"merged":"5495","first":"2025-11-19","last":"2027-01-01","active":"293","days":"409","peak":"84","peakDate":"2026-11-01","night":"482"}'>5495 merged pull requests from 2025-11-19 to 2027-01-01, on 293 of 409 days. Busiest day: 2026-11-01 with 84. 482 were merged between 02:00 and 08:00.</desc>
                 <g class="pr-history-layers">
@@ -385,6 +385,126 @@
             <table class="pr-table">
               <thead><tr><th scope="col" data-i18n="pr.hour.time">Hour (Shanghai)</th><th scope="col" data-i18n="pr.theadMerged">Merged PRs</th><th scope="col" data-i18n="pr.hour.period">Day or night</th><th scope="col" data-i18n="pr.scope.upstream">Upstream</th></tr></thead>
               <tbody>
+                <tr><th scope="row">2026-12-25 12:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-25 13:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-25 14:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-25 15:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-25 16:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-25 17:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-25 18:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-25 19:00</th><td>2</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-25 20:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-25 21:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-25 22:00</th><td>3</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-25 23:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 00:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 01:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 02:00</th><td>3</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 03:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 04:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 05:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 06:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 07:00</th><td>3</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 08:00</th><td>2</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 09:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 10:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 11:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 12:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 13:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 14:00</th><td>5</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 15:00</th><td>5</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 16:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 17:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 18:00</th><td>3</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 19:00</th><td>3</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 20:00</th><td>5</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 21:00</th><td>2</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 22:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-26 23:00</th><td>2</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 00:00</th><td>2</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 01:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 02:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 03:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 04:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 05:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 06:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 07:00</th><td>2</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 08:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 09:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 10:00</th><td>2</td><td data-i18n="pr.hour.day">Day</td><td>1</td></tr>
+                <tr><th scope="row">2026-12-27 11:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 12:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 13:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 14:00</th><td>2</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 15:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 16:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 17:00</th><td>2</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 18:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 19:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 20:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 21:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 22:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-27 23:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 00:00</th><td>2</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 01:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 02:00</th><td>1</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 03:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 04:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 05:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 06:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 07:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 08:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 09:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 10:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 11:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 12:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 13:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 14:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 15:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 16:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 17:00</th><td>2</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 18:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 19:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 20:00</th><td>6</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 21:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 22:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-28 23:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 00:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 01:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 02:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 03:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 04:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 05:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 06:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 07:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 08:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 09:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 10:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 11:00</th><td>3</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 12:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 13:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 14:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 15:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 16:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 17:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 18:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 19:00</th><td>4</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 20:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 21:00</th><td>1</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 22:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-29 23:00</th><td>2</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-30 00:00</th><td>2</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-30 01:00</th><td>3</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-30 02:00</th><td>3</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-30 03:00</th><td>1</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-30 04:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-30 05:00</th><td>5</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-30 06:00</th><td>1</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-30 07:00</th><td>0</td><td data-i18n="pr.hour.night">Night</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-30 08:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-30 09:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-30 10:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
+                <tr><th scope="row">2026-12-30 11:00</th><td>0</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
                 <tr><th scope="row">2026-12-30 12:00</th><td>7</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
                 <tr><th scope="row">2026-12-30 13:00</th><td>4</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
                 <tr><th scope="row">2026-12-30 14:00</th><td>3</td><td data-i18n="pr.hour.day">Day</td><td>0</td></tr>
@@ -2167,8 +2287,8 @@
     </div>
   </dialog>
   <script src="effect-skins.js?v=skins-20261212"></script>
-  <script src="i18n.js?v=pr-public-20270101"></script>
+  <script src="i18n.js?v=pr-history-7d-20270101"></script>
   <script src="site-skins.js?v=skins-20261212"></script>
-  <script src="main.js?v=pr-history-48h-20261231"></script>
+  <script src="main.js?v=pr-history-7d-20270101"></script>
 </body>
 </html>
