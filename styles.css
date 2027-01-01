@@ -3666,6 +3666,12 @@ html:not(.js) :is(.menu-toggle, .theme-select-label, .fx-toggle, .project-filter
   stroke: var(--accent);
 }
 
+/* Include zero-count night hours as a subtle band, not a fabricated bar. */
+.pr-hour-night-band {
+  fill: var(--accent);
+  opacity: 0.1;
+}
+
 .pr-average {
   fill: none;
   stroke: var(--ink);
@@ -3752,6 +3758,11 @@ html:not(.js) :is(.menu-toggle, .theme-select-label, .fx-toggle, .project-filter
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+}
+
+.pr-window-period dd {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .pr-note a[href="#pr-history"] {
