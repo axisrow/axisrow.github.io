@@ -152,6 +152,34 @@ class PublicRegistryRefreshTests(unittest.TestCase):
         self.assertTrue(all("is:public" in unquote(url) for url in requests if url.startswith("search/issues")))
         self.assertFalse(any(url.startswith("installation/repositories") for url in requests))
 
+    def test_public_non_card_repository_is_counted_without_adding_card(self):
+        extra = HANDLE + "/public-extra"
+        inventory = ({"public-card": "public-card", "public-extra": "public-extra"},
+                     {public_inventory.key(UP_PUBLIC, 1): (UP_PUBLIC, 1, True)})
+        def graphql(query, variables):
+            if variables["name"] != "public-extra":
+                return fixture_graphql(query, variables)
+            if "isPrivate" in query:
+                return {"repository": {"isPrivate": False, "nameWithOwner": extra, "owner": {"login": HANDLE}}}
+            if "pullRequests(" in query:
+                rows = [{"databaseId": 2, "number": 2, "state": "MERGED", "mergedAt": "2026-10-01T18:00:00Z",
+                         "author": {"login": "bot"}, "labels": {"totalCount": 0, "nodes": []}}]
+                return {"repository": {"pullRequests": {"totalCount": 1, "nodes": rows, "pageInfo": PAGE}}}
+            if "labels(first" in query:
+                return {"repository": {"labels": {"totalCount": 0, "nodes": [], "pageInfo": PAGE}}}
+            raise AssertionError("unexpected query")
+        self.graphql.side_effect = graphql
+        projection, snapshot, _ = refresh.project(self.cfg, {"repos": [], "pulls": []}, inventory)
+        self.assertEqual(projection["projects"], {"Tools": ["public-card"]})
+        self.assertEqual(snapshot["own_scope"], "all_public")
+        self.assertEqual({snapshot["repos"][i] for i in snapshot["scope"]["own"]}, {OWN_PUBLIC, extra})
+        self.assertEqual([row[2] for row in snapshot["pulls"] if row[0] == 0], [2])
+        refresh.check_projection(projection, snapshot, inventory[0])
+        with self.assertRaises(ValueError):
+            refresh.check_projection(projection, snapshot, {"public-card": "public-card"})
+        self.assertNotIn(OWN_PRIVATE, json.dumps(snapshot))
+        self.assertNotIn(UP_PRIVATE, json.dumps(snapshot))
+
     def test_unknown_visibility_rate_limit_and_inaccessible_are_fail_closed(self):
         original = self.last_outputs()
         for code in (403, 429):
