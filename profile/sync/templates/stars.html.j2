@@ -59,7 +59,7 @@
           <div class="pr-history-controls" hidden>
             <div class="pr-history-ranges" role="group" aria-label="Shown period" data-i18n-attr="aria-label:pr.history.period">
 {% if hourly %}
-              <button class="pill-control" type="button" data-range="48h" aria-pressed="false" data-i18n="pr.hour.range">48 hours</button>
+              <button class="pill-control" type="button" data-range="7d-hours" aria-pressed="false" data-i18n="pr.hour.range">7 days · hourly</button>
 {% endif %}
 {% for days in (30, 90, 365) %}
               <button class="pill-control" type="button" data-range="{{ days }}" aria-pressed="false" data-i18n="pr.history.range" data-i18n-vars='{"n":"{{ days }}"}'>{{ days }} days</button>
@@ -72,7 +72,7 @@
             </div>
           </div>
 {% if hourly %}
-          <p class="pr-note pr-hour-coverage" hidden data-i18n="pr.hour.coverage" data-i18n-vars='{"asOf":"{{ hourly.as_of }}"}'>Snapshot {{ hourly.as_of }} (Asia/Shanghai, UTC+8). The last hour is partial; later hours are not covered.</p>
+          <p class="pr-note pr-hour-coverage" hidden data-i18n="pr.hour.coverage" data-i18n-vars='{"asOf":"{{ hourly.as_of }}"}'>Snapshot {{ hourly.as_of }} (Asia/Shanghai, UTC+8). Seven days of hourly data; scroll or zoom to explore. The last hour is partial; later hours are not covered.</p>
 {% endif %}
           <div class="pr-history-plot">
             <div class="pr-history-scroll" role="region" tabindex="0" aria-label="Daily timeline, scrolls sideways" data-i18n-attr="aria-label:pr.history.scroll">

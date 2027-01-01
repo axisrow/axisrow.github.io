@@ -57,6 +57,7 @@ DEFAULT_OUT = ROOT / "data" / "pr-stats.json"
 SCOPES = ("own", "upstream")
 TIMEZONE = "Asia/Shanghai"
 NIGHT_START, NIGHT_STOP = 2, 8  # fixed reporting interval 02:00–08:00 local, end exclusive
+HOURLY_WINDOW = 7 * 24
 WINDOWS = (("day", 1), ("week", 7), ("month", 30))  # rolling, counted back from generated_at
 CATEGORIES = ("feature", "bugfix", "regression", "other", "undefined")
 REASONS = ("conflict", "insufficient_evidence", "no_matching_label", "label_not_applied")
@@ -254,17 +255,17 @@ def daily_history(merged: list[dict], zone: timezone | ZoneInfo, until: datetime
 
 
 def hourly_history(merged: list[dict], zone: timezone | ZoneInfo, until: datetime) -> dict:
-    """The 48 local hour buckets ending at the observed snapshot's current hour.
+    """The seven days of local hour buckets ending at the observed snapshot's current hour.
 
     Never extend to browser time: a stale snapshot cannot assert zero later merges.
     The final bucket is observed only to `until`, not a complete hour.
     """
     as_of = until.astimezone(zone)
     last = as_of.replace(minute=0, second=0, microsecond=0)
-    first = last - timedelta(hours=47)
+    first = last - timedelta(hours=HOURLY_WINDOW - 1)
     buckets = [{"hour": (first + timedelta(hours=i)).strftime("%Y-%m-%d %H:00"),
                 "total": 0, "night": is_night((first + timedelta(hours=i)).hour), "upstream": 0}
-               for i in range(48)]
+               for i in range(HOURLY_WINDOW)]
     for row in merged:
         event = row["when"].astimezone(zone)
         if first <= event <= as_of:
