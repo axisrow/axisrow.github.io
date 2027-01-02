@@ -896,7 +896,17 @@
     var firstMs = Date.parse(svg.getAttribute('data-first') + 'T00:00:00Z');
     if (isNaN(firstMs) || totals.some(isNaN) || nights.length !== count || upstream.length !== count) return;
 
-    var DAY_MS = 86400000;
+    var DAY_MS = 86400000, HOUR_MS = 3600000, stepMs = DAY_MS;
+    var daily = { totals: totals, nights: nights, upstream: upstream, firstMs: firstMs };
+    var hours = {
+      totals: numbers('data-hourly-totals'), nights: numbers('data-hourly-nights'),
+      upstream: numbers('data-hourly-upstream'), firstMs: Date.parse(svg.getAttribute('data-hourly-first') + 'Z'),
+      asOf: svg.getAttribute('data-hourly-as-of')
+    };
+    var hasHours = hours.totals.length === 48 && hours.nights.length === 48 && hours.upstream.length === 48 &&
+      !isNaN(hours.firstMs) && !!hours.asOf && hours.totals.every(Number.isFinite) &&
+      hours.nights.every(Number.isFinite) && hours.upstream.every(Number.isFinite);
+    var hourly = false;
     var MIN_RANGE = Math.min(7, count);
     var plot = panel.querySelector('.pr-history-plot');
     var scroller = panel.querySelector('.pr-history-scroll');
@@ -910,11 +920,15 @@
     var zoomOut = panel.querySelector('[data-zoom="out"]');
     var axis = make('svg', { class: 'pr-history-axis', 'aria-hidden': 'true' });
     var range = Math.min(90, count); // days that fit the visible width
-    var firstDay = count - range;    // leftmost visible day; the newest days show first
+    var firstDay = count - range;    // leftmost visible slot; newest first
     var viewW = 0, height = 0, slot = 0, statusTimer = null;
+    var title = panel.querySelector('#pr-history-chart-title');
+    var desc = panel.querySelector('#pr-history-chart-desc');
+    var dailyDescVars = desc && desc.getAttribute('data-i18n-vars');
 
-    function dayAt(index) { return new Date(firstMs + index * DAY_MS); }
-    function iso(index) { return dayAt(index).toISOString().slice(0, 10); }
+    function dayAt(index) { return new Date(firstMs + index * stepMs); }
+    function iso(index) { return dayAt(index).toISOString().slice(0, hourly ? 16 : 10).replace('T', ' '); }
+    function nightHour(index) { var h = dayAt(index).getUTCHours(); return h >= 2 && h < 8; }
     function phrase(key, vars) {
       var text = monthLabel(key, '');
       return text.replace(/\{(\w+)\}/g, function (token, name) { return name in vars ? vars[name] : token; });
@@ -942,6 +956,25 @@
     // year under the first label of every year, and dates between the months
     // once there is room for them.
     function drawDates(width, bottomY) {
+      if (hourly) {
+        var lastHourX = -Infinity;
+        for (var h = 0; h < count; h++) {
+          var dt = dayAt(h), hour = dt.getUTCHours(), hx = h * slot;
+          if (hour === 0 && h) layers.appendChild(make('line', { class: 'pr-month-line', x1: hx, x2: hx, y1: 0, y2: bottomY }));
+          if ((h === 0 || hour % 6 === 0) && hx - lastHourX >= MIN_MONTH_GAP && width - hx >= 36) {
+            var timeLabel = make('text', { class: 'stars-x-label', x: hx + 3, y: bottomY + FONT_PX + 6, 'text-anchor': 'start' });
+            timeLabel.textContent = dt.toISOString().slice(11, 16);
+            layers.appendChild(timeLabel);
+            if (!h || hour === 0) {
+              var dateLabel = make('text', { class: 'stars-x-label pr-year-label', x: hx + 3, y: bottomY + 2 * FONT_PX + 10, 'text-anchor': 'start' });
+              dateLabel.textContent = dt.toISOString().slice(5, 10);
+              layers.appendChild(dateLabel);
+            }
+            lastHourX = hx;
+          }
+        }
+        return;
+      }
       var lastX = -Infinity, lastYear = null;
       for (var i = 0; i < count; i++) {
         var date = dayAt(i), day = date.getUTCDate(), x = i * slot;
@@ -972,7 +1005,7 @@
       if (panelW < 60) return; // the tab is closed: the observer calls again once it opens
       height = Math.round(Math.max(210, Math.min(340, panelW * 340 / 960)));
       var top = 10, bottom = 2 * FONT_PX + 18, base = height - bottom;
-      var ceiling = Math.max(10, Math.ceil(Math.max.apply(null, totals) / 10) * 10);
+      var ceiling = hourly ? Math.max(2, Math.ceil(Math.max.apply(null, totals) / 2) * 2) : Math.max(10, Math.ceil(Math.max.apply(null, totals) / 10) * 10);
       var ticks = [0, ceiling / 2, ceiling];
       function yAt(value) { return top + (base - top) * (1 - value / ceiling); }
       drawAxis(yAt, ceiling, ticks);
@@ -981,6 +1014,11 @@
       var width = Math.max(viewW, Math.round(slot * count));
 
       layers.textContent = '';
+      if (hourly) {
+        for (var h = 0; h < count; h++) {
+          if (nightHour(h)) layers.appendChild(make('rect', { class: 'pr-hour-night-band', x: h * slot, y: top, width: slot, height: base - top }));
+        }
+      }
       ticks.forEach(function (value) {
         var y = yAt(value).toFixed(1);
         layers.appendChild(make('line', { class: 'stars-grid', x1: 0, x2: width, y1: y, y2: y }));
@@ -992,12 +1030,12 @@
         var split = yAt(nights[i]).toFixed(1);
         if (nights[i]) nightPath += 'M' + x + ' ' + base + 'V' + split;
         if (totals[i] > nights[i]) dayPath += 'M' + x + ' ' + split + 'V' + yAt(totals[i]).toFixed(1);
-        if (i >= 6) average.push(x + ',' + yAt(sum(totals, i - 6, i + 1) / 7).toFixed(1));
+        if (!hourly && i >= 6) average.push(x + ',' + yAt(sum(totals, i - 6, i + 1) / 7).toFixed(1));
       }
       var barW = Math.min(24, slot > 5 ? slot - 2 : slot * 0.8).toFixed(2);
       layers.appendChild(make('path', { class: 'pr-bar-day', 'stroke-width': barW, d: dayPath }));
       layers.appendChild(make('path', { class: 'pr-bar-night', 'stroke-width': barW, d: nightPath }));
-      layers.appendChild(make('polyline', { class: 'pr-average', points: average.join(' ') }));
+      if (!hourly) layers.appendChild(make('polyline', { class: 'pr-average', points: average.join(' ') }));
       crosshair.setAttribute('y1', top);
       crosshair.setAttribute('y2', base);
       svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
@@ -1019,7 +1057,7 @@
       var merged = sum(totals, from, to), night = sum(nights, from, to);
       // Compared only with a full window of the same length inside the history.
       var before = from >= range ? sum(totals, from - range, from) : 0;
-      var change = before ? Math.round(100 * (merged - before) / before) : null;
+      var change = !hourly && before ? Math.round(100 * (merged - before) / before) : null;
       setText('period', iso(from) + ' – ' + iso(to - 1));
       setText('merged', merged);
       setText('day', share(merged - night, merged));
@@ -1028,8 +1066,9 @@
       setText('change', change === null ? '—' : (change > 0 ? '+' : change < 0 ? '−' : '') + Math.abs(change) + '%');
       presets.forEach(function (button) {
         var days = button.dataset.range === 'all' ? count : Number(button.dataset.range);
-        button.classList.toggle('is-active', days === range);
-        button.setAttribute('aria-pressed', String(days === range));
+        var active = hourly ? button.dataset.range === '48h' : days === range;
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-pressed', String(active));
       });
       zoomIn.disabled = range <= MIN_RANGE;
       zoomOut.disabled = range >= count;
@@ -1037,6 +1076,57 @@
       statusTimer = setTimeout(function () {
         status.textContent = phrase('pr.history.status', { from: iso(from), to: iso(to - 1), merged: merged, day: merged - night, night: night });
       }, 500);
+    }
+
+    function updateModeLabels() {
+      var hourlyKey = hourly ? 'pr.hour.' : 'pr.history.';
+      var coverage = panel.querySelector('.pr-hour-coverage');
+      var hourTable = panel.querySelector('.pr-hour-table');
+      var dayTable = panel.querySelector('.pr-day-table');
+      var dayAverage = panel.querySelector('.pr-day-average');
+      if (coverage) coverage.hidden = !hourly;
+      if (hourTable) hourTable.hidden = !hourly;
+      if (dayTable) dayTable.hidden = hourly;
+      if (dayAverage) dayAverage.hidden = hourly;
+      scroller.setAttribute('aria-label', phrase(hourlyKey + 'scroll', {}));
+      scroller.setAttribute('data-i18n-attr', 'aria-label:' + hourlyKey + 'scroll');
+      scrubber.setAttribute('aria-label', phrase(hourlyKey + 'explore', {}));
+      scrubber.setAttribute('data-i18n-attr', 'aria-label:' + hourlyKey + 'explore');
+      var avg = panel.querySelector('.pr-average-label');
+      if (avg) {
+        var avgKey = hourly ? 'pr.hour.average' : 'pr.history.perDay';
+        avg.setAttribute('data-i18n', avgKey);
+        avg.textContent = phrase(avgKey, {});
+      }
+      if (title) {
+        title.setAttribute('data-i18n-meta', hourlyKey + 'chartTitle');
+        title.textContent = phrase(hourlyKey + 'chartTitle', {});
+      }
+      if (desc) {
+        var vars = hourly ? { asOf: hours.asOf } : JSON.parse(dailyDescVars || '{}');
+        desc.setAttribute('data-i18n-meta', hourlyKey + 'chartDesc');
+        desc.setAttribute('data-i18n-vars', JSON.stringify(vars));
+        desc.textContent = phrase(hourlyKey + 'chartDesc', vars);
+      }
+    }
+
+    function switchMode(useHours, requested) {
+      if (useHours && !hasHours) return;
+      if (hourly !== useHours) {
+        hourly = useHours;
+        var data = hourly ? hours : daily;
+        totals = data.totals; nights = data.nights; upstream = data.upstream; firstMs = data.firstMs;
+        count = totals.length;
+        stepMs = hourly ? HOUR_MS : DAY_MS;
+        MIN_RANGE = Math.min(hourly ? 6 : 7, count);
+        range = Math.min(count, requested === 'all' ? count : requested);
+        firstDay = count - range;
+        scrubber.max = String(count - 1);
+        scrubber.value = String(count - 1);
+        scrubber.setAttribute('aria-valuetext', iso(count - 1));
+        updateModeLabels();
+        render();
+      } else setRange(requested === 'all' ? count : requested);
     }
 
     function setRange(days) {
@@ -1053,14 +1143,15 @@
       crosshair.setAttribute('x1', x);
       crosshair.setAttribute('x2', x);
       crosshair.setAttribute('opacity', '1');
-      var vars = { date: iso(index), count: totals[index], night: nights[index], up: upstream[index] };
+      var vars = { date: iso(index), count: totals[index], night: nights[index], up: upstream[index],
+        kind: phrase(nightHour(index) ? 'pr.hour.night' : 'pr.hour.day', {}) };
       tooltip.querySelector('.stars-tooltip-value').textContent = totals[index];
       tooltip.querySelector('.stars-tooltip-date').textContent = vars.date;
-      tooltip.querySelector('.pr-history-detail').textContent = phrase('pr.history.detail', vars);
+      tooltip.querySelector('.pr-history-detail').textContent = phrase(hourly ? 'pr.hour.detail' : 'pr.history.detail', vars);
       tooltip.classList.toggle('is-left', x - scroller.scrollLeft > viewW / 2);
       tooltip.classList.add('is-active');
       scrubber.value = String(index);
-      scrubber.setAttribute('aria-valuetext', phrase('pr.history.value', vars));
+      scrubber.setAttribute('aria-valuetext', phrase(hourly ? 'pr.hour.value' : 'pr.history.value', vars));
     }
     function hideDay() {
       crosshair.setAttribute('opacity', '0');
@@ -1088,6 +1179,11 @@
     // Touch and trackpads pan natively; a mouse drags the strip.
     var drag = null;
     scroller.addEventListener('pointerdown', function (event) {
+      if (event.pointerType === 'touch' && hourly && slot) {
+        var touchX = event.clientX - scroller.getBoundingClientRect().left + scroller.scrollLeft;
+        showDay(Math.max(0, Math.min(count - 1, Math.floor(touchX / slot))));
+        return;
+      }
       if (event.pointerType !== 'mouse' || event.button !== 0) return;
       drag = { x: event.clientX, left: scroller.scrollLeft };
       scroller.setPointerCapture(event.pointerId);
@@ -1119,8 +1215,10 @@
       if (event.key === 'Escape') hideDay();
     });
     presets.forEach(function (button) {
+      if (button.dataset.range === '48h' && !hasHours) button.hidden = true;
       button.addEventListener('click', function () {
-        setRange(button.dataset.range === 'all' ? count : Number(button.dataset.range));
+        var preset = button.dataset.range;
+        switchMode(preset === '48h', preset === '48h' ? 48 : preset === 'all' ? 'all' : Number(preset));
       });
     });
     zoomIn.addEventListener('click', function () { setRange(range / 1.5); });
@@ -1128,7 +1226,7 @@
 
     // Markup is translated by i18n.js; the composed status line is ours.
     var langSelect = document.getElementById('lang-select');
-    if (langSelect) langSelect.addEventListener('change', updateWindow);
+    if (langSelect) langSelect.addEventListener('change', function () { updateModeLabels(); render(); });
 
     plot.insertBefore(axis, scroller);
     panel.classList.add('is-interactive');

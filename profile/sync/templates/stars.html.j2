@@ -54,9 +54,13 @@
         </div>
 {% if history %}
 {% set chart = history.chart %}
+{% set hourly = pr_stats.hourly %}
         <div class="stars-chart pr-history" id="pr-history">
           <div class="pr-history-controls" hidden>
             <div class="pr-history-ranges" role="group" aria-label="Shown period" data-i18n-attr="aria-label:pr.history.period">
+{% if hourly %}
+              <button class="pill-control" type="button" data-range="48h" aria-pressed="false" data-i18n="pr.hour.range">48 hours</button>
+{% endif %}
 {% for days in (30, 90, 365) %}
               <button class="pill-control" type="button" data-range="{{ days }}" aria-pressed="false" data-i18n="pr.history.range" data-i18n-vars='{"n":"{{ days }}"}'>{{ days }} days</button>
 {% endfor %}
@@ -67,9 +71,12 @@
               <button class="pill-control" type="button" data-zoom="in" aria-label="Zoom in" data-i18n-attr="aria-label:pr.history.zoomIn">+</button>
             </div>
           </div>
+{% if hourly %}
+          <p class="pr-note pr-hour-coverage" hidden data-i18n="pr.hour.coverage" data-i18n-vars='{"asOf":"{{ hourly.as_of }}"}'>Snapshot {{ hourly.as_of }} (Asia/Shanghai, UTC+8). The last hour is partial; later hours are not covered.</p>
+{% endif %}
           <div class="pr-history-plot">
             <div class="pr-history-scroll" role="region" tabindex="0" aria-label="Daily timeline, scrolls sideways" data-i18n-attr="aria-label:pr.history.scroll">
-              <svg class="pr-history-svg" viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-labelledby="pr-history-chart-title pr-history-chart-desc" data-first="{{ history.first }}" data-totals="{{ chart.series }}" data-nights="{{ chart.night_series }}" data-upstream="{{ chart.upstream_series }}">
+              <svg class="pr-history-svg" viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-labelledby="pr-history-chart-title pr-history-chart-desc" data-first="{{ history.first }}" data-totals="{{ chart.series }}" data-nights="{{ chart.night_series }}" data-upstream="{{ chart.upstream_series }}"{% if hourly %} data-hourly-first="{{ hourly.first }}" data-hourly-as-of="{{ hourly.as_of }}" data-hourly-totals="{{ hourly.totals | join(' ') }}" data-hourly-nights="{{ hourly.nights | join(' ') }}" data-hourly-upstream="{{ hourly.upstream | join(' ') }}"{% endif %}>
                 <title id="pr-history-chart-title" data-i18n-meta="pr.history.chartTitle">Merged pull requests per day, Asia/Shanghai</title>
                 <desc id="pr-history-chart-desc" data-i18n-meta="pr.history.chartDesc" data-i18n-vars='{"merged":"{{ history.merged }}","first":"{{ history.first }}","last":"{{ history.last }}","active":"{{ history.active_days }}","days":"{{ history.totals | length }}","peak":"{{ history.peak.count }}","peakDate":"{{ history.peak.date }}","night":"{{ history.night }}"}'>{{ history.merged }} merged pull requests from {{ history.first }} to {{ history.last }}, on {{ history.active_days }} of {{ history.totals | length }} days. Busiest day: {{ history.peak.date }} with {{ history.peak.count }}. {{ history.night }} were merged between 02:00 and 08:00.</desc>
                 <g class="pr-history-layers">
@@ -97,18 +104,18 @@
           <ul class="pr-legend">
             <li class="is-day" data-i18n="pr.history.day">Day 08:00–02:00</li>
             <li class="is-night" data-i18n="pr.history.night">Night 02:00–08:00</li>
-            <li class="is-average" data-i18n="pr.history.average">7-day average</li>
+            <li class="is-average pr-day-average" data-i18n="pr.history.average">7-day average</li>
           </ul>
           <dl class="pr-window" hidden>
             <div class="pr-window-period"><dt data-i18n="pr.history.period">Shown period</dt><dd data-window="period"></dd></div>
             <div><dt data-i18n="pr.theadMerged">Merged PRs</dt><dd data-window="merged"></dd></div>
             <div><dt data-i18n="pr.history.day">Day 08:00–02:00</dt><dd data-window="day"></dd></div>
             <div><dt data-i18n="pr.history.night">Night 02:00–08:00</dt><dd data-window="night"></dd></div>
-            <div><dt data-i18n="pr.history.perDay">Average per day</dt><dd data-window="average"></dd></div>
+            <div><dt class="pr-average-label" data-i18n="pr.history.perDay">Average per day</dt><dd data-window="average"></dd></div>
             <div><dt data-i18n="pr.history.change">Against the period before</dt><dd data-window="change"></dd></div>
           </dl>
           <p class="visually-hidden pr-window-status" role="status"></p>
-          <details class="pr-hours-data">
+          <details class="pr-hours-data pr-day-table">
             <summary data-i18n="pr.history.table">Merged PRs month by month</summary>
             <div class="pr-table-wrap" role="region" tabindex="0" aria-label="Merged PRs month by month" data-i18n-attr="aria-label:pr.history.table">
             <table class="pr-table">
@@ -129,6 +136,21 @@
             </table>
             </div>
           </details>
+{% if hourly %}
+          <details class="pr-hours-data pr-hour-table" hidden>
+            <summary data-i18n="pr.hour.table">Merged PRs hour by hour</summary>
+            <div class="pr-table-wrap" role="region" tabindex="0" aria-label="Merged PRs hour by hour" data-i18n-attr="aria-label:pr.hour.table">
+            <table class="pr-table">
+              <thead><tr><th scope="col" data-i18n="pr.hour.time">Hour (Shanghai)</th><th scope="col" data-i18n="pr.theadMerged">Merged PRs</th><th scope="col" data-i18n="pr.hour.period">Day or night</th><th scope="col" data-i18n="pr.scope.upstream">Upstream</th></tr></thead>
+              <tbody>
+{% for bucket in hourly.buckets %}
+                <tr><th scope="row">{{ bucket.hour }}{% if loop.last %} <small data-i18n="pr.hour.partial">partial</small>{% endif %}</th><td>{{ bucket.total }}</td><td data-i18n="pr.hour.{{ 'night' if bucket.night else 'day' }}">{{ 'Night' if bucket.night else 'Day' }}</td><td>{{ bucket.upstream }}</td></tr>
+{% endfor %}
+              </tbody>
+            </table>
+            </div>
+          </details>
+{% endif %}
         </div>
 {% endif %}
         </div>

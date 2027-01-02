@@ -112,7 +112,11 @@
           </section>
         </div>
         <p class="pr-meta pr-foot">
+{% if pr_stats.own_scope == 'all_public' %}
+          <span data-i18n="pr.scopeAllNote" data-i18n-vars='{"own":"{{ pr_stats.scope.own | length }}","up":"{{ pr_stats.scope.upstream | length }}"}'>Scope: all {{ pr_stats.scope.own | length }} public own repositories and {{ pr_stats.scope.upstream | length }} upstream repositories in the verified registry; private repositories are excluded.</span>
+{% else %}
           <span data-i18n="pr.scopeNote" data-i18n-vars='{"own":"{{ pr_stats.scope.own | length }}","up":"{{ pr_stats.scope.upstream | length }}"}'>Scope: {{ pr_stats.scope.own | length }} own repositories and {{ pr_stats.scope.upstream | length }} upstream repositories of the public portfolio; nothing else is counted.</span>
+{% endif %}
           <span data-i18n="pr.verify">Check the same scope on GitHub. Its search index lags behind live data and files some merged PRs as unmerged, so its count can differ from this snapshot:</span>
           <a href="{{ pr_stats.verify.own }}" target="_blank" rel="noopener" data-i18n="pr.scope.own">Own repositories</a> ·
           <a href="{{ pr_stats.verify.upstream }}" target="_blank" rel="noopener" data-i18n="pr.scope.upstream">Upstream</a>

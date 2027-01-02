@@ -75,9 +75,11 @@ def entry(repo, number, **extra):
             "role": "author", "featured": False, **extra}
 
 
-def collected(fake, cfg, previous=None, allow_shrink=False):
+def collected(fake, cfg, previous=None, allow_shrink=False, public_own=None):
+    if public_own is None:
+        public_own = {name.casefold(): name for names in cfg["projects"].values() for name in names}
     with mock.patch.object(pr_stats.github, "graphql", fake):
-        return collect(cfg, previous, allow_shrink)
+        return collect(cfg, previous, allow_shrink, public_own=public_own)
 
 
 def dataset(specs, generated_at="2026-12-30T12:00:00Z"):
@@ -106,11 +108,37 @@ class CollectTests(unittest.TestCase):
         self.assertEqual((view["all"]["merged"], view["all"]["unmerged"], view["all"]["closed"]), (2, 1, 3))
         self.assertEqual(view["scope"], {"own": ["axisrow/alpha"], "upstream": []})
 
-    def test_only_the_scoped_repositories_are_asked_and_counted(self):
-        fake = FakeGitHub(repos={"axisrow/alpha": ALPHA}, pulls={"axisrow/alpha": [node(1)], "axisrow/other": [node(9)]})
-        snapshot = collected(fake, config())
-        self.assertEqual(fake.asked, [("repo", "axisrow/alpha"), ("labels", "axisrow/alpha")])
-        self.assertEqual([row[2] for row in snapshot["pulls"]], [1])
+    def test_all_public_owned_repositories_counted_separately_from_cards(self):
+        other = public("axisrow", "other")
+        fake = FakeGitHub(repos={"axisrow/alpha": ALPHA, "axisrow/other": other,
+                               "axisrow/private-fixture": dict(ALPHA, private=True)},
+                          pulls={"axisrow/alpha": [node(1, at="2026-12-30T16:00:00Z")],
+                                 "axisrow/other": [node(9, at="2026-12-30T18:00:00Z", author="bot")],
+                                 "axisrow/private-fixture": [node(10)]})
+        cfg = config()
+        snapshot = collected(fake, cfg, public_own={"alpha": "alpha", "other": "other"})
+        self.assertEqual(fake.asked, [("repo", "axisrow/alpha"), ("labels", "axisrow/alpha"),
+                                      ("repo", "axisrow/other"), ("labels", "axisrow/other")])
+        self.assertEqual(snapshot["own_scope"], "all_public")
+        self.assertEqual(snapshot["repos"], ["axisrow/alpha", "axisrow/other"])
+        self.assertEqual(cfg["projects"], {"Tools": ["alpha"]})
+        self.assertEqual([row[2] for row in snapshot["pulls"]], [1, 9])
+        snapshot["generated_at"] = "2026-12-31T02:04:45Z"
+        view = summarize(snapshot)
+        self.assertEqual(view["all"]["merged"], 2)
+        self.assertEqual(sum(view["hourly"]["totals"]), 2)
+        self.assertEqual(sum(view["hourly"]["nights"]), 1)
+        self.assertEqual(sum(view["hourly"]["upstream"]), 0)
+        self.assertIn("is%3Apublic", view["verify"]["own"])
+        self.assertIn("user%3Aaxisrow", view["verify"]["own"])
+
+    def test_public_inventory_race_refuses_before_reading_newly_private_rows(self):
+        fake = FakeGitHub(repos={"axisrow/alpha": ALPHA,
+                                "axisrow/other": dict(public("axisrow", "other"), private=True)},
+                          pulls={"axisrow/other": [node(9)]})
+        with self.assertRaisesRegex(RuntimeError, "not a public repository"):
+            collected(fake, config(), public_own={"alpha": "alpha", "other": "other"})
+        self.assertNotIn(("labels", "axisrow/other"), fake.asked)
 
     def test_registry_drives_upstream_merged_and_the_walk_adds_the_unmerged(self):
         fake = FakeGitHub(repos={"axisrow/alpha": ALPHA, "acme/up": UP},
@@ -205,7 +233,8 @@ class CollectTests(unittest.TestCase):
             cfg = Path(tmp) / "projects.json"
             cfg.write_text(json.dumps(config()))
             out.write_text(committed)
-            with mock.patch.object(pr_stats, "ROOT", Path(tmp)):
+            with (mock.patch.object(pr_stats, "ROOT", Path(tmp)),
+                  mock.patch.object(pr_stats.public_inventory, "public_owner_repositories", return_value={"alpha": "alpha"})):
                 with mock.patch.object(pr_stats.github, "graphql", side_effect=OSError("offline")):
                     self.assertEqual(main(["--out", str(out)]), 0)
                 self.assertEqual(out.read_text(), committed)  # stale, but still the last verified data
@@ -310,6 +339,39 @@ class DailyHistoryTests(unittest.TestCase):
         text = json.dumps(history)
         for name in ("acme", "alpha", "somebody", "bug", "axisrow"):
             self.assertNotIn(name, text)
+
+
+class HourlyHistoryTests(unittest.TestCase):
+    def test_exact_48_observed_hours_across_new_year_and_night_boundaries(self):
+        rows = [
+            ("own", 1, "2026-12-30T09:00:00Z", True, "axisrow", []),  # before first hour
+            ("own", 2, "2026-12-31T17:59:59Z", True, "axisrow", []),
+            ("own", 3, "2026-12-31T18:00:00Z", True, "axisrow", []),
+            ("upstream", 4, "2026-12-31T23:59:59Z", True, "axisrow", []),
+            ("own", 5, "2027-01-01T00:00:00Z", True, "axisrow", []),
+            ("own", 6, "2027-01-01T09:15:00Z", True, "axisrow", []),
+            ("own", 7, "2027-01-01T09:16:00Z", True, "axisrow", []),  # after snapshot
+            ("own", 8, "2027-01-01T09:10:00Z", False, "axisrow", []),
+        ]
+        rows.append(rows[2])  # replay duplicates cannot raise the chart count
+        view = summarize(dataset(rows, generated_at="2027-01-01T09:15:00Z"))["hourly"]
+        self.assertEqual(len(view["buckets"]), 48)
+        self.assertEqual((view["first"], view["as_of"]), ("2026-12-30T18:00:00", "2027-01-01 17:15:00"))
+        self.assertEqual((sum(view["totals"]), sum(view["nights"]), sum(view["upstream"])), (5, 2, 1))
+        self.assertEqual(view["totals"][-1], 1)
+        self.assertEqual(sum(b["night"] for b in view["buckets"]), 12)
+        self.assertEqual([b["hour"] for b in view["buckets"] if b["total"]],
+                         ["2027-01-01 01:00", "2027-01-01 02:00", "2027-01-01 07:00", "2027-01-01 08:00", "2027-01-01 17:00"])
+        self.assertTrue(any(b["night"] and b["total"] == 0 for b in view["buckets"]))
+        self.assertNotIn("2027-01-01 18:00", [b["hour"] for b in view["buckets"]])
+
+    def test_empty_hours_are_explicit_and_never_advanced_to_wall_clock(self):
+        view = summarize(dataset([], generated_at="2026-01-02T00:00:00Z"))["hourly"]
+        self.assertEqual(view["totals"], [0] * 48)
+        self.assertEqual(view["buckets"][-1]["hour"], "2026-01-02 08:00")
+        self.assertEqual(view["as_of"], "2026-01-02 08:00:00")
+        for name in ("acme", "alpha", "axisrow"):
+            self.assertNotIn(name, json.dumps(view))
 
 
 class CategorizeTests(unittest.TestCase):

@@ -7,7 +7,7 @@ file, so the numbers shown on the page cannot disagree with each other.
 
 The scope is fixed before the first request and covers public repositories only:
 
-* ``own`` — the portfolio cards (``projects`` in projects.json): every closed
+* ``own`` — all independently verified public repositories owned by the handle: every closed
   PR, any author. The page separates PRs opened by the handle's account from the
   rest, so team and bot work is never presented as the owner's own.
 * ``upstream`` — repositories of the merged upstream registry: closed PRs by
@@ -49,7 +49,7 @@ _ROOT = str(Path(__file__).resolve().parents[2])
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
-from profile.sync import github  # noqa: E402  (path bootstrap must precede this import)
+from profile.sync import github, public_inventory  # noqa: E402  (path bootstrap must precede this import)
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = ROOT / "data" / "pr-stats.json"
@@ -253,6 +253,32 @@ def daily_history(merged: list[dict], zone: timezone | ZoneInfo, until: datetime
     }
 
 
+def hourly_history(merged: list[dict], zone: timezone | ZoneInfo, until: datetime) -> dict:
+    """The 48 local hour buckets ending at the observed snapshot's current hour.
+
+    Never extend to browser time: a stale snapshot cannot assert zero later merges.
+    The final bucket is observed only to `until`, not a complete hour.
+    """
+    as_of = until.astimezone(zone)
+    last = as_of.replace(minute=0, second=0, microsecond=0)
+    first = last - timedelta(hours=47)
+    buckets = [{"hour": (first + timedelta(hours=i)).strftime("%Y-%m-%d %H:00"),
+                "total": 0, "night": is_night((first + timedelta(hours=i)).hour), "upstream": 0}
+               for i in range(48)]
+    for row in merged:
+        event = row["when"].astimezone(zone)
+        if first <= event <= as_of:
+            index = int((event - first).total_seconds() // 3600)
+            buckets[index]["total"] += 1
+            buckets[index]["upstream"] += row["scope"] == "upstream"
+    return {"first": first.strftime("%Y-%m-%dT%H:00:00"),
+            "as_of": as_of.strftime("%Y-%m-%d %H:%M:%S"),
+            "totals": [b["total"] for b in buckets],
+            "nights": [b["total"] if b["night"] else 0 for b in buckets],
+            "upstream": [b["upstream"] for b in buckets],
+            "buckets": buckets}
+
+
 def search_url(query: str) -> str:
     return f"https://github.com/search?{urllib.parse.urlencode({'q': query, 'type': 'pullrequests'})}"
 
@@ -307,6 +333,7 @@ def summarize(snapshot: dict) -> dict:
         "handle": snapshot["handle"],
         "timezone": snapshot.get("timezone", TIMEZONE),
         "scope": scopes,
+        "own_scope": snapshot.get("own_scope", "portfolio"),
         "own": own_view,
         "upstream": upstream_view,
         "all": all_view,
@@ -325,6 +352,7 @@ def summarize(snapshot: dict) -> dict:
                         for cat in CATEGORIES],
         "hours": hour_histogram(merged_rows, zone),
         "history": daily_history(merged_rows, zone, now),
+        "hourly": hourly_history(merged_rows, zone, now),
         "triage": {f"{row['repo']}#{row['number']}": row["triage"] for row in rows if row["merged"]},
         # Registry keys (repo#number) GitHub confirmed as merged in a public
         # repository: a row exists only for an entry that passed that check.
@@ -332,9 +360,13 @@ def summarize(snapshot: dict) -> dict:
         "confirmed": sorted(f"{row['repo']}#{row['number']}" for row in upstream if row["merged"]),
         "not_counted": snapshot.get("not_counted", 0),
         # Independent of our walk: GitHub's own result for the same fixed scope.
-        "verify": {scope: search_url("is:pr is:merged " + (f"author:{snapshot['handle']} " if scope == "upstream" else "")
-                                       + " ".join(f"repo:{name}" for name in scopes[scope]))
-                   for scope in SCOPES},
+        "verify": {
+            "own": search_url(f"is:pr is:merged is:public user:{snapshot['handle']}")
+            if snapshot.get("own_scope") == "all_public" else
+            search_url("is:pr is:merged " + " ".join(f"repo:{name}" for name in scopes["own"])),
+            "upstream": search_url(f"is:pr is:merged author:{snapshot['handle']} "
+                                   + " ".join(f"repo:{name}" for name in scopes["upstream"])),
+        },
     }
 
 
@@ -397,8 +429,7 @@ def _walk(query: str, variables: dict, path: tuple[str, ...]) -> list[dict]:
 
 
 def scope_of(cfg: dict) -> tuple[str, list[str], list[str], list[dict]]:
-    """The fixed public scope: the portfolio cards, and the repositories of the
-    merged upstream registry."""
+    """Curated cards (validated against the public inventory) and upstream registry."""
     handle = str(cfg["handle"])
     own = sorted({f"{handle}/{name}" for names in cfg["projects"].values() for name in names})
     registry = [entry for entry in cfg["contributions"] if entry.get("merged")]
@@ -419,8 +450,16 @@ def _guard_against_shrink(rows: list[dict], previous: dict | None, allow_shrink:
                                " (use --allow-shrink if real)")
 
 
-def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False) -> dict:
-    handle, own, upstream, registry = scope_of(cfg)
+def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False,
+            *, public_own: dict[str, str] | None = None) -> dict:
+    handle, cards, upstream, registry = scope_of(cfg)
+    if public_own is None:
+        public_own = public_inventory.public_owner_repositories()
+    if handle.casefold() != public_inventory.PUBLIC_HANDLE.casefold():
+        raise github.SyncRefused("unexpected public account")
+    own = sorted(f"{handle}/{name}" for name in public_own.values())
+    if not {slug.casefold() for slug in cards}.issubset(slug.casefold() for slug in own):
+        raise github.SyncRefused("a portfolio card is not a public repository")
     repos: dict[str, str] = {}  # slug -> canonical nameWithOwner, for public repositories only
     repo_labels: dict[str, set[str]] = {}
     rows: list[dict] = []
@@ -456,7 +495,7 @@ def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False)
         return True
 
     for slug in own:
-        open_repo(slug, required=True)  # a portfolio card that is not a public own repository fails the run
+        open_repo(slug, required=True)  # visibility changed after inventory: fail closed
         owner, name = slug.split("/", 1)
         for node in _walk(CLOSED_QUERY, {"owner": owner, "name": name}, ("repository", "pullRequests")):
             add("own", repos[slug], _fact(node))
@@ -511,6 +550,7 @@ def collect(cfg: dict, previous: dict | None = None, allow_shrink: bool = False)
     label_names = sorted({name for row in rows for name in row["labels"]})
     return {
         "schema": 1,
+        "own_scope": "all_public",
         "generated_at": datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
         "handle": handle,
         "timezone": TIMEZONE,

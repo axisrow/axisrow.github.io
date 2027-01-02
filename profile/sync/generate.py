@@ -305,6 +305,13 @@ def load_history(profile_dir: Path | None = None) -> dict | None:
     return {**history, "chart": chart_data(history)}
 
 
+def pr_view(snapshot: dict) -> dict:
+    view = pr_stats.summarize(snapshot)
+    if view["history"]:
+        view["history"]["chart"] = pr_history_chart(view["history"])
+    return view
+
+
 def load_pr_stats(profile_dir: Path | None = None) -> dict | None:
     """The public PR dataset behind the counter block (profile/data/pr-stats.json).
 
@@ -316,24 +323,21 @@ def load_pr_stats(profile_dir: Path | None = None) -> dict | None:
     if not path.exists():
         return None
     try:
-        view = pr_stats.summarize(json.loads(path.read_text()))
-        if view["history"]:
-            view["history"]["chart"] = pr_history_chart(view["history"])
-        return view
+        return pr_view(json.loads(path.read_text()))
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
         print(f"WARNING: PR dataset unreadable ({github.describe(error)}): the counter shows unknown", file=sys.stderr)
         return None
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, comparison: tuple[dict, Path] | None = None) -> int:
     try:
-        return _main(argv)
+        return _main(argv, comparison=comparison)
     except Exception as error:  # the publish log is public: no traceback, no identifier
         print(f"ERROR: profile sync failed ({github.describe(error)})", file=sys.stderr)
         return 1
 
 
-def _main(argv: list[str] | None = None) -> int:
+def _main(argv: list[str] | None = None, *, comparison: tuple[dict, Path] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--profile-dir", type=Path, default=ROOT.parent)
@@ -396,6 +400,16 @@ def _main(argv: list[str] | None = None) -> int:
     if history is not None:
         stars_html = html_env.get_template("stars.html.j2").render(**cfg)
         write_output(args.out_dir / "site" / "stars.html", stars_html)
+
+    # Compare a previous observation time using the SAME freshly fetched
+    # render context, in a separate temporary directory. In particular, live
+    # contribution star badges must not be mistaken for timestamp-only churn.
+    if comparison is not None:
+        previous, destination = comparison
+        compare_cfg = {**cfg, "pr_stats": pr_view(previous)}
+        for name in ("contributions", "stars"):
+            write_output(destination / f"{name}.html",
+                         html_env.get_template(f"{name}.html.j2").render(**compare_cfg))
 
     # The rest of the site is maintained in axisrow.github.io, but these
     # profile-wide snapshot stats appear in its hero, metadata and timeline.
