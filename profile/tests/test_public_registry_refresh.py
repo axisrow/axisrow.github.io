@@ -390,6 +390,29 @@ class PublicRegistryRefreshTests(unittest.TestCase):
             build_pages.build_pages(self.root, self.root / ".build/profile")
         self.assertFalse((self.root / ".pages-dist").exists())
 
+    def test_hourly_comparison_preserves_index_only_badge_changes(self):
+        output = self.root / "actions-output"
+        self.assertEqual(refresh.main(["--github-output", str(output)]), 0)
+        self.index.write_text(self.index.read_text().replace(
+            "</body>", f'<span data-contribution-repo="{UP_PUBLIC}">★ 2</span></body>'))
+        baseline = self.index.read_text()
+        output.write_text("")
+        self.assertEqual(refresh.main(["--github-output", str(output)]), 0)
+        self.assertEqual(output.read_text(), "timestamp_only=true\n")
+
+        def changed_api(path, accept=None, **kwargs):
+            data, status = fixture_api(path, accept=accept, **kwargs)
+            if path == f"repos/{UP_PUBLIC}":
+                data = {**data, "stargazers_count": 3}
+            return data, status
+
+        output.write_text("")
+        with mock.patch.object(github, "api_get", side_effect=changed_api):
+            self.assertEqual(refresh.main(["--github-output", str(output)]), 0)
+        self.assertEqual(output.read_text(), "timestamp_only=false\n")
+        self.assertIn("★ 3", self.index.read_text())
+        self.assertNotEqual(baseline, self.index.read_text())
+
     def test_workflow_uses_staged_refresh_not_private_credentials(self):
         root = Path(__file__).resolve().parents[2]
         publish = (root / ".github/workflows/publish.yml").read_text()

@@ -89,9 +89,10 @@ jobs:
       # Verify the registry, dataset, generated outputs and static allowlist
       # before replacing the tracked public files. No raw registry backup.
       - name: Refresh verified public portfolio
+        id: refresh
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
-        run: python3 profile/sync/refresh_public_registry.py
+        run: python3 profile/sync/refresh_public_registry.py --github-output "$GITHUB_OUTPUT"
 
       - name: Test and build
         run: |
@@ -122,6 +123,7 @@ jobs:
       - name: Persist synced data files and re-spliced index.html
         env:
           TOKEN: ${{ steps.token.outputs.token }}
+          TIMESTAMP_ONLY: ${{ steps.refresh.outputs.timestamp_only }}
         run: |
           test -n "$TOKEN" || { echo "::error::TOKEN is empty"; exit 1; }
           if git ls-files --error-unmatch profile/data/public-links.json >/dev/null 2>&1 && git diff --quiet -- profile/data/stars-history.json profile/data/pr-stats.json profile/data/public-links.json profile/projects.json index.html; then
@@ -129,7 +131,7 @@ jobs:
           elif [ "$GITHUB_EVENT_NAME" = schedule ] &&
             git ls-files --error-unmatch profile/data/public-links.json >/dev/null 2>&1 &&
             git diff --quiet -- profile/data/stars-history.json profile/data/public-links.json profile/projects.json &&
-            python3 profile/sync/unchanged_pr_observations.py; then
+            [ "$TIMESTAMP_ONLY" = true ]; then
             # The fresh generated index and .pages-dist still advance the
             # observed hour; only avoid recording timestamp-only Git churn.
             echo "Verified data unchanged; publishing a fresh chart without a timestamp-only commit."

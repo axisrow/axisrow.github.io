@@ -18,6 +18,7 @@ if str(REPO_ROOT) not in sys.path:
 from profile.sync import build_pages, discover_contributions as discovery, generate, github, pr_stats, public_inventory, public_links, stars_history
 from profile.sync.apply_site_fragments import apply_site_fragments
 from profile.sync.privacy_boundary import artifact_leaks, canonical, readings
+from profile.sync.unchanged_pr_observations import same_observations
 
 def refuse():
     raise ValueError("public verification refused")
@@ -237,12 +238,22 @@ def stage_refresh(root: Path, stage: Path):
                                           int(stats["star_history_initial_total"]), existing, strict=True)
     (staged_profile / "data/stars-history.json").write_text(json.dumps(history, ensure_ascii=False, indent=2) + "\n")
     out = stage / ".build/profile"
-    if generate.main(["--profile-dir", str(staged_profile), "--out-dir", str(out), "--update-snapshot", "--strict-refresh"]):
+    compare_dir = stage / "comparison"
+    comparison = (previous, compare_dir) if same_observations(previous, snapshot) else None
+    if generate.main(["--profile-dir", str(staged_profile), "--out-dir", str(out), "--update-snapshot", "--strict-refresh"],
+                     comparison=comparison):
         refuse()
     fragments = out / "site"
-    index = apply_site_fragments((root / "index.html").read_text(),
-                                 (fragments / "projects.html").read_text(), (fragments / "stars.html").read_text(),
-                                 read_json(fragments / "stats.json"), (fragments / "contributions.html").read_text())
+    original_index = (root / "index.html").read_text()
+    projects_fragment = (fragments / "projects.html").read_text()
+    fresh_stats = read_json(fragments / "stats.json")
+    index = apply_site_fragments(original_index, projects_fragment, (fragments / "stars.html").read_text(),
+                                 fresh_stats, (fragments / "contributions.html").read_text())
+    # If old time + all fresh render inputs does not reproduce the old index
+    # exactly, there is a meaningful index change to persist (e.g. a badge).
+    timestamp_only = comparison is not None and apply_site_fragments(
+        original_index, projects_fragment, (compare_dir / "stars.html").read_text(),
+        fresh_stats, (compare_dir / "contributions.html").read_text()) == original_index
     (stage / "index.html").write_text(index)
     # Scan exactly the final files the existing builder publishes, not the
     # obsolete generated sections of the original index. Raw values stay in RAM.
@@ -273,7 +284,7 @@ def stage_refresh(root: Path, stage: Path):
     unindexed = [row for row in cfg["contributions"]
                  if public_inventory.key(row["repo"], row["pr_number"]) not in inventory[1]]
     unindexed_coauthors = sum(row.get("role") == "coauthor" for row in unindexed)
-    return cards, len(public), excluded_cards, excluded, len(unindexed), unindexed_coauthors
+    return cards, len(public), excluded_cards, excluded, len(unindexed), unindexed_coauthors, timestamp_only
 
 
 def promote(root: Path, stage: Path):
@@ -296,6 +307,7 @@ def promote(root: Path, stage: Path):
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Offline check of the committed public projection")
+    parser.add_argument("--github-output", type=Path, help="Write the verified timestamp-only comparison result for Actions")
     args = parser.parse_args(argv)
     counts = None
     try:
@@ -326,7 +338,10 @@ def main(argv: list[str] | None = None) -> int:
     if counts is None:
         print("Public portfolio verification passed.")
     else:
-        cards, merges, excluded_cards, excluded, unindexed, unindexed_coauthors = counts
+        cards, merges, excluded_cards, excluded, unindexed, unindexed_coauthors, timestamp_only = counts
+        if args.github_output is not None:
+            with args.github_output.open("a") as output:
+                output.write(f"timestamp_only={str(timestamp_only).lower()}\n")
         print(f"Public portfolio verification passed: {cards} public cards, {merges} public merges; "
               f"excluded {excluded_cards} unconfirmed cards and {excluded} unconfirmed source entries; "
               f"{unindexed} source entries absent from public search (including {unindexed_coauthors} curated coauthors).")
